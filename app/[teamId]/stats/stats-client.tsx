@@ -3,7 +3,7 @@
 import { useState } from "react"
 import Link from "next/link"
 import { ChevronDown, ChevronUp } from "lucide-react"
-import { formatCount, formatDecimal, formatRate, type BattingStats, type PitchingStats } from "@/lib/stats"
+import { formatCount, formatDecimal, formatOuts, formatRate, type BattingStats, type PitchingStats } from "@/lib/stats"
 import { formatSeasonLabel, type SeasonFilter as SeasonValue } from "@/lib/season"
 import { SeasonFilter } from "@/components/season-filter"
 import { cn } from "@/lib/utils"
@@ -87,12 +87,7 @@ const PITCHING_COLUMNS: Array<{
   { key: "losses", label: "敗", shortLabel: "敗", format: formatCount, primary: true },
   { key: "saves", label: "S", shortLabel: "S", format: formatCount },
   { key: "holds", label: "H", shortLabel: "H", format: formatCount },
-  { key: "totalOuts", label: "投球回", shortLabel: "回", format: (v) => {
-    if (v === null) return "-"
-    const whole = Math.floor(v / 3)
-    const rem = v % 3
-    return rem === 0 ? `${whole}` : `${whole} ${rem}/3`
-  }, primary: true },
+  { key: "totalOuts", label: "投球回", shortLabel: "回", format: formatOuts, primary: true },
   { key: "battersFaced", label: "打者", shortLabel: "打者", format: formatCount },
   { key: "hits", label: "被安打", shortLabel: "被安", format: formatCount },
   { key: "runs", label: "失点", shortLabel: "失", format: formatCount },

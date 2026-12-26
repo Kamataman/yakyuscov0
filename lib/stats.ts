@@ -329,6 +329,16 @@ export function formatCount(value: number | null): string {
 }
 
 /**
+ * 投球アウト数を投球回（例: 5 1/3）として表示するフォーマット
+ */
+export function formatOuts(outs: number | null): string {
+  if (outs === null) return "-"
+  const whole = Math.floor(outs / 3)
+  const rem = outs % 3
+  return rem === 0 ? `${whole}` : `${whole} ${rem}/3`
+}
+
+/**
  * 成績集計処理のインターフェース
  * 将来的にこのインターフェースを実装したバッチ処理やキャッシュを追加可能
  */
