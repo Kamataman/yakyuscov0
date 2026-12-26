@@ -225,11 +225,13 @@ export function StatsClient({
   }
 
   return (
-    <main className="min-h-screen bg-background">
-      <div className="mx-auto max-w-6xl p-4 md:p-6">
-        <SeasonFilter seasons={seasons} current={season} basePath={`/${teamId}/stats`} className="mb-4" />
+    // ヘッダーと下部タブバーを除いた画面の高さに収め、表だけを縮めて中でスクロールさせる。
+    // ページ側がほぼ動かないため、固定した見出し行がヘッダーの裏に隠れない。
+    <main className="flex max-h-[max(30rem,calc(100dvh-8.5rem))] flex-col bg-background md:max-h-[max(30rem,calc(100dvh-4.5rem))]">
+      <div className="mx-auto flex min-h-0 w-full max-w-6xl flex-col p-4 md:p-6">
+        <SeasonFilter seasons={seasons} current={season} basePath={`/${teamId}/stats`} className="mb-4 shrink-0" />
 
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
+        <div className="mb-4 flex shrink-0 flex-wrap items-center justify-between gap-4">
           <div className="flex border border-border p-1">
             <button
               onClick={() => setActiveTab("batting")}
@@ -252,7 +254,7 @@ export function StatsClient({
           </button>
         </div>
 
-        <div className="mb-2 flex items-center justify-between gap-3">
+        <div className="mb-2 flex shrink-0 items-center justify-between gap-3">
           <p className="text-xs text-muted-foreground">
             {formatSeasonLabel(season)}・{seasonGamesCount}試合 /{" "}
             {activeTab === "batting"
@@ -288,8 +290,8 @@ export function StatsClient({
               )}
             </div>
           ) : (
-            <div className="border border-border overflow-hidden">
-              <div className="max-h-[calc(100dvh-12rem)] overflow-auto">
+            <div className="flex min-h-0 flex-col border border-border overflow-hidden">
+              <div className="min-h-0 overflow-auto">
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b border-border bg-muted">
@@ -324,7 +326,7 @@ export function StatsClient({
                   </tbody>
                 </table>
               </div>
-              <div className="border-t border-border bg-muted px-4 py-3 text-xs text-muted-foreground">
+              <div className="shrink-0 border-t border-border bg-muted px-4 py-3 text-xs text-muted-foreground">
                 <p>表示選手数: {battingStats.length}名 | ソート項目をクリックで並び替え</p>
               </div>
             </div>
@@ -340,8 +342,8 @@ export function StatsClient({
               )}
             </div>
           ) : (
-            <div className="border border-border overflow-hidden">
-              <div className="max-h-[calc(100dvh-12rem)] overflow-auto">
+            <div className="flex min-h-0 flex-col border border-border overflow-hidden">
+              <div className="min-h-0 overflow-auto">
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b border-border bg-muted">
@@ -376,7 +378,7 @@ export function StatsClient({
                   </tbody>
                 </table>
               </div>
-              <div className="border-t border-border bg-muted px-4 py-3 text-xs text-muted-foreground">
+              <div className="shrink-0 border-t border-border bg-muted px-4 py-3 text-xs text-muted-foreground">
                 <p>表示投手数: {pitchingStats.length}名 | ソート項目をクリックで並び替え</p>
               </div>
             </div>
