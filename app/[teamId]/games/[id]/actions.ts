@@ -1,5 +1,6 @@
 "use server"
 
+import { revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
 import { createServiceClient } from "@/lib/supabase/service"
 import { requireTeamAdmin } from "@/lib/auth"
@@ -25,5 +26,7 @@ export async function deleteGame(teamId: string, gameId: string) {
   const { error } = await supabase.from("games").delete().eq("id", gameId)
   if (error) throw new Error(error.message)
 
+  // 先読み済みの一覧・成績に削除した試合が残らないようにする
+  revalidatePath(`/${teamId}`, "layout")
   redirect(`/${teamId}/games`)
 }

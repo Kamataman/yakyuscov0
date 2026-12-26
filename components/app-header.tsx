@@ -4,7 +4,7 @@ import Link from "next/link"
 import Image from "next/image"
 import { usePathname, useParams, useRouter } from "next/navigation"
 import { Home, List, BarChart3, Users, MoreHorizontal, LogIn, LogOut, Loader2, Shield, ExternalLink, Settings, KeyRound } from "lucide-react"
-import { useState, useEffect, useTransition } from "react"
+import { useState, useEffect, useRef, useTransition } from "react"
 import { cn } from "@/lib/utils"
 import { APP_NAME } from "@/lib/constants"
 import {
@@ -17,6 +17,11 @@ import {
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from "@/components/ui/drawer"
 import { Button } from "@/components/ui/button"
 import { NavLinkIcon } from "@/components/nav-link-icon"
+
+const GAME_EDIT_PATH = /\/games\/[^/]+\/edit$/
+
+/** 先読みした内容を最新とみなす時間。これより古ければ、タブに着いた後に取り直す */
+const NAV_FRESH_MS = 10_000
 
 interface AppHeaderProps {
   teamName?: string
@@ -31,6 +36,14 @@ export function AppHeader({ teamName: initialTeamName }: AppHeaderProps) {
   const [teamName, setTeamName] = useState<string | null>(initialTeamName ?? null)
   const [isTeamAdmin, setIsTeamAdmin] = useState(false)
   const [isLoggingOut, startLogout] = useTransition()
+  const previousPathnameRef = useRef(pathname)
+  const lastRefreshedAtRef = useRef(0)
+  const isGameEditPage = GAME_EDIT_PATH.test(pathname)
+
+  // 初回表示の内容は取得したばかりのため、表示した時点を起点にする
+  useEffect(() => {
+    lastRefreshedAtRef.current = Date.now()
+  }, [])
 
   // teamName が prop で渡されなかった場合のフォールバック
   useEffect(() => {
@@ -80,6 +93,27 @@ export function AppHeader({ teamName: initialTeamName }: AppHeaderProps) {
     { href: `/${teamId}/players`, label: "選手一覧", icon: Users },
   ]
 
+  // 編集中は保存のたびに内容が変わるため、データの先読みはせず既定の動作(読み込み中表示のみ)に戻す
+  const navPrefetch = isGameEditPage ? null : true
+  const isNavPage = navItems.some((item) => item.href === pathname)
+
+  // タブの行き先は先読みした内容をすぐ表示し、古くなっていれば着いた後に裏で最新の内容へ差し替える。
+  // router.refresh() は先読み済みの内容も全て破棄するため、先読みの内容が最後の refresh より古くなることはない。
+  useEffect(() => {
+    const previousPathname = previousPathnameRef.current
+    if (previousPathname === pathname) return
+    previousPathnameRef.current = pathname
+
+    // 編集画面から出た直後は、最後の保存より先に取得した内容が残り得るため、次のタブで必ず取り直す
+    if (GAME_EDIT_PATH.test(previousPathname)) lastRefreshedAtRef.current = 0
+
+    const isStale = Date.now() - lastRefreshedAtRef.current > NAV_FRESH_MS
+    if (isGameEditPage || (isNavPage && isStale)) {
+      lastRefreshedAtRef.current = Date.now()
+      router.refresh()
+    }
+  }, [pathname, isNavPage, isGameEditPage, router])
+
   const isItemActive = (href: string) =>
     pathname === href || (href !== `/${teamId}` && pathname.startsWith(href))
 
@@ -107,6 +141,7 @@ export function AppHeader({ teamName: initialTeamName }: AppHeaderProps) {
               return (
                 <Link
                   key={item.href}
+                  prefetch={navPrefetch}
                   href={item.href}
                   className={cn(
                     "relative flex items-center gap-2 px-3 py-2 text-sm font-bold transition-colors active:bg-turf-tint",
@@ -211,6 +246,7 @@ export function AppHeader({ teamName: initialTeamName }: AppHeaderProps) {
           return (
             <Link
               key={item.href}
+              prefetch={navPrefetch}
               href={item.href}
               className="flex flex-1 flex-col items-center gap-1 py-2.5 text-[11px] font-bold transition-colors active:bg-turf-tint"
             >
