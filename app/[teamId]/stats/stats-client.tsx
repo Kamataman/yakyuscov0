@@ -258,13 +258,16 @@ export function StatsClient({
           <p className="text-xs text-muted-foreground">
             {formatSeasonLabel(season)}・{seasonGamesCount}試合 /{" "}
             {activeTab === "batting"
-              ? `規定打席: ${qualifiedPlateAppearancesLabel}以上（未到達選手は網掛け表示）`
-              : `規定投球回: ${qualifiedInningsPitchedLabel}以上（未到達選手は網掛け表示）`}
+              ? `規定打席: ${qualifiedPlateAppearancesLabel}以上（未到達は網掛け）`
+              : `規定投球回: ${qualifiedInningsPitchedLabel}以上（未到達は網掛け）`}
           </p>
           <Popover>
-            <PopoverTrigger className="flex shrink-0 items-center gap-1 py-1 text-xs font-bold text-turf hover:underline">
-              <CircleHelp aria-hidden className="h-4 w-4" />
-              指標の説明
+            <PopoverTrigger
+              aria-label="指標の説明"
+              title="指標の説明"
+              className="-m-2 shrink-0 p-2 text-turf transition-colors hover:text-foreground"
+            >
+              <CircleHelp aria-hidden className="h-5 w-5" />
             </PopoverTrigger>
             <PopoverContent align="end" className="w-80 max-w-[calc(100vw-2rem)]">
               <dl className="space-y-2 text-xs">
