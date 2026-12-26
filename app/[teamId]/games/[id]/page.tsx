@@ -2,6 +2,7 @@ import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 import Link from "next/link"
 import { Edit } from "lucide-react"
+import { APP_NAME } from "@/lib/constants"
 import { createServiceClient } from "@/lib/supabase/service"
 import { requireTeamAdmin } from "@/lib/auth"
 import { fetchTeamSeoProfile, noindexMetadata } from "@/lib/seo"
@@ -38,10 +39,18 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
   const locationText = game.location ? `${game.location}で開催。` : ""
 
+  const title = `${team.name} vs ${game.opponent}(${game.date})の試合結果`
+  const description = `${game.date}に行われた${team.name}対${game.opponent}の試合結果。${locationText}イニング別スコア・打撃成績・投手成績を掲載しています。`
+  const url = `/${teamId}/games/${gameId}`
+
   return {
-    title: `${team.name} vs ${game.opponent}(${game.date})の試合結果`,
-    description: `${game.date}に行われた${team.name}対${game.opponent}の試合結果。${locationText}イニング別スコア・打撃成績・投手成績を掲載しています。`,
-    alternates: { canonical: `/${teamId}/games/${gameId}` },
+    title,
+    description,
+    alternates: { canonical: url },
+    // ルートレイアウトの openGraph / twitter はサイト共通の画像・タイトルを指すため上書きする。
+    // 画像は同じ階層の opengraph-image.tsx が自動で設定される。
+    openGraph: { type: "article", locale: "ja_JP", siteName: APP_NAME, url, title, description },
+    twitter: { card: "summary_large_image", title, description },
   }
 }
 
