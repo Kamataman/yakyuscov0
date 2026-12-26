@@ -6,6 +6,7 @@ import { sortPlayersByNumber } from "@/lib/sort-utils"
 import type { PlayerPosition, ThrowBat } from "@/lib/player-profile"
 import { addPlayer, updatePlayer, deletePlayer, type PlayerRecord } from "./actions"
 import { PlayerFormDrawer, type PlayerFormValues } from "./player-form-drawer"
+import { PlayerStatsDrawer } from "./player-stats-drawer"
 import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog"
 
 interface PlayersClientProps {
@@ -38,6 +39,14 @@ export function PlayersClient({ initialPlayers, isAdmin, teamId }: PlayersClient
 
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null)
   const [isDeleting, setIsDeleting] = useState(false)
+
+  const [statsOpen, setStatsOpen] = useState(false)
+  const [statsPlayer, setStatsPlayer] = useState<PlayerRecord | null>(null)
+
+  const openStatsDrawer = (player: PlayerRecord) => {
+    setStatsPlayer(player)
+    setStatsOpen(true)
+  }
 
   const openAddDrawer = () => {
     setDrawerMode("add")
@@ -128,34 +137,49 @@ export function PlayersClient({ initialPlayers, isAdmin, teamId }: PlayersClient
         ) : (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
             {players.map((player) => (
-              <div key={player.id} className="relative border border-border p-3">
+              <div key={player.id} className="relative border border-border">
+                <button
+                  type="button"
+                  onClick={() => openStatsDrawer(player)}
+                  aria-label={`${player.name}の成績を見る`}
+                  className="flex h-full w-full flex-col items-start p-3 text-left transition-colors hover:bg-muted/50"
+                >
+                  <span className="pr-6 font-bold text-foreground">{playerLabel(player)}</span>
+                  {(player.position || player.throw_bat) && (
+                    <span className="mt-2 flex flex-col items-start gap-1.5">
+                      {player.position && (
+                        <span className="bg-turf-tint px-1.5 py-0.5 text-xs font-bold text-turf">
+                          {player.position}
+                        </span>
+                      )}
+                      {player.throw_bat && (
+                        <span className="text-xs text-muted-foreground">{player.throw_bat}</span>
+                      )}
+                    </span>
+                  )}
+                </button>
                 {isAdmin && (
                   <button
+                    type="button"
                     onClick={() => openEditDrawer(player)}
                     aria-label={`${player.name}を編集`}
-                    className="absolute right-1.5 top-1.5 p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                    className="absolute right-0 top-0 p-2.5 text-muted-foreground hover:bg-muted hover:text-foreground"
                   >
                     <MoreVertical className="h-4 w-4" />
                   </button>
-                )}
-                <p className="pr-6 font-bold text-foreground">{playerLabel(player)}</p>
-                {(player.position || player.throw_bat) && (
-                  <div className="mt-2 flex flex-col items-start gap-1.5">
-                    {player.position && (
-                      <span className="bg-turf-tint px-1.5 py-0.5 text-xs font-bold text-turf">
-                        {player.position}
-                      </span>
-                    )}
-                    {player.throw_bat && (
-                      <span className="text-xs text-muted-foreground">{player.throw_bat}</span>
-                    )}
-                  </div>
                 )}
               </div>
             ))}
           </div>
         )}
       </div>
+
+      <PlayerStatsDrawer
+        teamId={teamId}
+        player={statsPlayer}
+        open={statsOpen}
+        onOpenChange={setStatsOpen}
+      />
 
       <PlayerFormDrawer
         open={drawerOpen}
