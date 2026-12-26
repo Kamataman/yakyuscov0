@@ -366,8 +366,7 @@ export default function LandingPage() {
       {/* フッター */}
       <footer className="border-t border-border py-8">
         <div className="mx-auto max-w-6xl px-4 text-center text-sm text-muted-foreground">
-          <p>{APP_NAME} - 野球チームの試合スコア・打撃成績・投手成績を無料で管理</p>
-          <p className="mt-2">草野球・少年野球・社会人野球チームのスコア管理アプリ</p>
+          <p>{APP_NAME} - 野球チームの成績管理アプリ</p>
           <p className="mt-2">
             <a
               href="https://forms.gle/wPRQDXBgRxCD5JqPA"
