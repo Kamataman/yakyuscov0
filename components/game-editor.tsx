@@ -40,6 +40,11 @@ export function GameEditor({ gameId, teamId, shareToken, isAdmin, onBack, player
   const [isLoading, setIsLoading] = useState(true)
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle")
   const saveTimeoutRef = useRef<NodeJS.Timeout | null>(null)
+  // 保存待ちの変更。タイマーは共用するため、後の変更で先の変更が失われないようここに溜める
+  const pendingInfoRef = useRef<Record<string, string | boolean | number | null>>({})
+  const pendingScoresRef = useRef<InningScore[] | null>(null)
+  // 実行中の保存。イニング数の変更とスコアの保存が前後しないよう、1件ずつ順番に行う
+  const saveQueueRef = useRef<Promise<void>>(Promise.resolve())
 
   // 試合情報
   const [gameDate, setGameDate] = useState("")
@@ -328,33 +333,61 @@ export function GameEditor({ gameId, teamId, shareToken, isAdmin, onBack, player
     }
   }
 
+  // 溜まっている変更をまとめて保存
+  const flushPendingChanges = useCallback(async () => {
+    const info = pendingInfoRef.current
+    const scores = pendingScoresRef.current
+    pendingInfoRef.current = {}
+    pendingScoresRef.current = null
+
+    const saveInfo = async () => {
+      if (Object.keys(info).length === 0) return
+      await apiRequest(`/api/games/${gameId}/info`, "POST", info)
+    }
+    const saveScores = async () => {
+      if (!scores) return
+      // すべてのイニングを保存（差分検出は複雑になるため）
+      for (let i = 0; i < scores.length; i++) {
+        await apiRequest(`/api/games/${gameId}/inning-score`, "POST", {
+          inning: i + 1,
+          ourScore: scores[i].our,
+          opponentScore: scores[i].opponent,
+        })
+      }
+    }
+
+    setSaveStatus("saving")
+    let hasError = false
+    // イニング数を減らすと超過分のスコアが削除されるため、試合情報を先に保存する。
+    // 片方が失敗しても、もう片方の変更は保存する
+    for (const save of [saveInfo, saveScores]) {
+      try {
+        await save()
+      } catch (error) {
+        console.error("試合データの保存に失敗しました:", error)
+        hasError = true
+      }
+    }
+    setSaveStatus(hasError ? "error" : "saved")
+  }, [apiRequest, gameId])
+
+  // 最後の変更から0.5秒後に保存する
+  const scheduleSave = useCallback(() => {
+    if (saveTimeoutRef.current) {
+      clearTimeout(saveTimeoutRef.current)
+    }
+    saveTimeoutRef.current = setTimeout(() => {
+      saveQueueRef.current = saveQueueRef.current.then(flushPendingChanges)
+    }, 500)
+  }, [flushPendingChanges])
+
   // イニングスコアを都度保存
   const handleScoresChange = useCallback((newScores: InningScore[]) => {
     setInningScores(newScores)
     lastLocalEditTimeRef.current = Date.now()
-
-    // 変更があったイニングを特定して保存
-    if (saveTimeoutRef.current) {
-      clearTimeout(saveTimeoutRef.current)
-    }
-
-    saveTimeoutRef.current = setTimeout(async () => {
-      setSaveStatus("saving")
-      try {
-        // すべてのイニングを保存（差分検出は複雑になるため）
-        for (let i = 0; i < newScores.length; i++) {
-          await apiRequest(`/api/games/${gameId}/inning-score`, "POST", {
-            inning: i + 1,
-            ourScore: newScores[i].our,
-            opponentScore: newScores[i].opponent,
-          })
-        }
-        setSaveStatus("saved")
-      } catch {
-        setSaveStatus("error")
-      }
-    }, 500) // デバウンス
-  }, [apiRequest, gameId])
+    pendingScoresRef.current = newScores
+    scheduleSave()
+  }, [scheduleSave])
 
   // 打順を都度保存
   const handleLineupSave = async (entries: LineupSlot["entries"]) => {
@@ -416,45 +449,23 @@ export function GameEditor({ gameId, teamId, shareToken, isAdmin, onBack, player
       setTotalInnings(value as number)
     }
 
-    if (saveTimeoutRef.current) {
-      clearTimeout(saveTimeoutRef.current)
+    pendingInfoRef.current[field] = value
+    // イニング数を減らしたとき、対象外になった回のスコアを保存し直して復活させない
+    if (field === "totalInnings" && pendingScoresRef.current) {
+      pendingScoresRef.current = pendingScoresRef.current.slice(0, value as number)
     }
-
-    saveTimeoutRef.current = setTimeout(async () => {
-      setSaveStatus("saving")
-      try {
-        await apiRequest(`/api/games/${gameId}/info`, "POST", {
-          [field]: value,
-        })
-        setSaveStatus("saved")
-      } catch {
-        setSaveStatus("error")
-      }
-    }, 500)
-  }, [apiRequest, gameId])
+    scheduleSave()
+  }, [scheduleSave])
 
   // ✕ゲーム設定を都度保存
   const handleXChange = useCallback((newHasX: boolean, newXScore: number | null) => {
     setHasX(newHasX)
     setXScore(newXScore)
 
-    if (saveTimeoutRef.current) {
-      clearTimeout(saveTimeoutRef.current)
-    }
-
-    saveTimeoutRef.current = setTimeout(async () => {
-      setSaveStatus("saving")
-      try {
-        await apiRequest(`/api/games/${gameId}/info`, "POST", {
-          lastInningX: newHasX,
-          lastInningXScore: newHasX ? newXScore : null,
-        })
-        setSaveStatus("saved")
-      } catch {
-        setSaveStatus("error")
-      }
-    }, 500)
-  }, [apiRequest, gameId])
+    pendingInfoRef.current.lastInningX = newHasX
+    pendingInfoRef.current.lastInningXScore = newHasX ? newXScore : null
+    scheduleSave()
+  }, [scheduleSave])
 
   const handleCellClick = (position: CellPosition) => {
     setActiveInning(position.inning)
