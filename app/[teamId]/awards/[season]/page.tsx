@@ -4,71 +4,45 @@ import { notFound } from "next/navigation"
 import { Trophy } from "lucide-react"
 import { LinkPendingOverlay } from "@/components/link-pending-overlay"
 import { ShareResultButton } from "@/components/share-result-button"
-import { selectAwards, type Award } from "@/lib/awards"
+import type { Award } from "@/lib/awards"
 import { APP_NAME } from "@/lib/constants"
-import { fetchPlayerGameRecords } from "@/lib/player-game-records"
-import { awardsPath, filterBySeason, isAwardsInProgress, listSeasonYears } from "@/lib/season"
+import { awardsPath, isAwardsInProgress } from "@/lib/season"
+import { fetchSeasonAwards, parseAwardsSeason } from "@/lib/season-awards"
 import { fetchTeamSeoProfile, noindexMetadata } from "@/lib/seo"
 import { formatDecimal } from "@/lib/stats"
-import { createServiceClient } from "@/lib/supabase/service"
 import { cn } from "@/lib/utils"
 
 interface Props {
   params: Promise<{ teamId: string; season: string }>
 }
 
-function parseSeason(param: string): number | null {
-  return /^\d{4}$/.test(param) ? Number(param) : null
-}
-
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { teamId, season: seasonParam } = await params
-  const season = parseSeason(seasonParam)
+  const season = parseAwardsSeason(seasonParam)
   const team = await fetchTeamSeoProfile(teamId)
   if (!team || season === null) return noindexMetadata
 
   const title = `${team.name}の${season}年 年間表彰`
   const description = `${team.name}の${season}年の個人タイトル受賞者を${APP_NAME}で公開しています。`
   const path = awardsPath(teamId, season)
-  // openGraph を上書きすると共通画像が引き継がれないため、明示的に指定する
-  const images = ["/opengraph-image"]
   return {
     title,
     description,
     alternates: { canonical: path },
-    openGraph: { title, description, url: path, images },
-    twitter: { card: "summary_large_image", title, description, images },
+    // 画像は同じ階層の opengraph-image.tsx が自動で設定される
+    openGraph: { type: "article", locale: "ja_JP", siteName: APP_NAME, url: path, title, description },
+    twitter: { card: "summary_large_image", title, description },
   }
 }
 
 export default async function AwardsPage({ params }: Props) {
   const { teamId, season: seasonParam } = await params
-  const season = parseSeason(seasonParam)
+  const season = parseAwardsSeason(seasonParam)
   if (season === null) notFound()
 
-  const supabase = createServiceClient()
-  const [gamesResult, teamResult] = await Promise.all([
-    supabase.from("games").select("id, date").eq("team_id", teamId),
-    supabase
-      .from("teams")
-      .select("name, qualified_pa_coefficient, qualified_ip_coefficient")
-      .eq("id", teamId)
-      .single(),
-  ])
-  if (gamesResult.error) throw new Error(`試合の取得に失敗しました: ${gamesResult.error.message}`)
-  if (teamResult.error) throw new Error(`チームの取得に失敗しました: ${teamResult.error.message}`)
-
-  const seasons = listSeasonYears(gamesResult.data)
-  if (!seasons.includes(season)) notFound()
-
-  const team = teamResult.data
-  const gameIds = filterBySeason(gamesResult.data, season).map((game) => game.id)
-  // 規定打席・規定投球回は個人成績ページと同じ基準にする
-  const qualified = {
-    plateAppearances: gameIds.length * (team.qualified_pa_coefficient ?? 3.1),
-    inningsPitched: gameIds.length * (team.qualified_ip_coefficient ?? 1),
-  }
-  const groups = selectAwards(await fetchPlayerGameRecords(gameIds), qualified)
+  const awards = await fetchSeasonAwards(teamId, season)
+  if (!awards) notFound()
+  const { teamName, seasons, gamesCount, qualified, groups } = awards
 
   return (
     <main className="bg-background">
@@ -96,7 +70,7 @@ export default async function AwardsPage({ params }: Props) {
         )}
 
         <header className="diagonal-cut-lg bg-foreground py-6 pl-12 pr-5 text-background">
-          <p className="text-sm font-bold text-background/80">{team.name}</p>
+          <p className="text-sm font-bold text-background/80">{teamName}</p>
           <h1 className="mt-1 flex items-center gap-3 text-3xl font-black leading-tight">
             <span>
               <span className="font-display">{season}</span>年 <span className="whitespace-nowrap">年間表彰</span>
@@ -104,7 +78,7 @@ export default async function AwardsPage({ params }: Props) {
             <Trophy aria-hidden className="ml-auto h-10 w-10 shrink-0" />
           </h1>
           <p className="mt-2 text-sm text-background/80">
-            全<span className="font-display">{gameIds.length}</span>試合
+            全<span className="font-display">{gamesCount}</span>試合
             {isAwardsInProgress(season) && "・途中経過"}
           </p>
         </header>
@@ -118,7 +92,7 @@ export default async function AwardsPage({ params }: Props) {
             <div className="mt-4 flex justify-end">
               <ShareResultButton
                 path={awardsPath(teamId, season)}
-                text={`${team.name} ${season}年 年間表彰`}
+                text={`${teamName} ${season}年 年間表彰`}
                 label="表彰を共有"
               />
             </div>
