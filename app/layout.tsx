@@ -30,7 +30,7 @@ export const metadata: Metadata = {
     url: SITE_URL,
     siteName: APP_NAME,
     title: `${APP_NAME} - 野球チームの成績管理アプリ`,
-    description: `野球チームの試合スコア・打撃成績・投手成績をスマホから簡単に記録・管理。打率・OPS・防御率を自動計算。無料で使えます。`,
+    description: '試合中に、みんなで同時にスコア入力。URLを送るだけで参加でき、打率・OPS・防御率の計算やAI戦評もおまかせ。無料で使える野球チームの成績管理アプリです。',
     images: [
       {
         url: '/opengraph-image',
@@ -43,7 +43,7 @@ export const metadata: Metadata = {
   twitter: {
     card: 'summary_large_image',
     title: `${APP_NAME} - 野球チームの成績管理アプリ`,
-    description: `野球チームの試合スコア・打撃成績・投手成績をスマホから簡単に記録・管理。打率・OPS・防御率を自動計算。無料で使えます。`,
+    description: '試合中に、みんなで同時にスコア入力。URLを送るだけで参加でき、打率・OPS・防御率の計算やAI戦評もおまかせ。無料で使える野球チームの成績管理アプリです。',
     images: ['/opengraph-image'],
   },
   robots: {
