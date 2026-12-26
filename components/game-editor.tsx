@@ -558,6 +558,16 @@ export function GameEditor({ gameId, teamId, shareToken, isAdmin, onBack, player
     return `${window.location.origin}/share/${generatedShareToken}`
   }
 
+  // リンクだけだと何のURLか伝わらないため、LINEには説明文を添える
+  const getLineShareHref = () => {
+    const [, month, day] = gameDate.split("-").map(Number)
+    const gameLabel = [month && day ? `${month}/${day}` : "", opponent ? `vs ${opponent}` : ""].filter(Boolean).join(" ")
+    const text = `${gameLabel ? `【${gameLabel}】` : ""}試合結果をみんなで入力しよう！リンクを開くだけで参加できます。`
+    const query = new URLSearchParams({ url: getShareUrl(), text })
+    // LINEが「+」を空白として扱わない場合に備え、%20 で送る
+    return `https://social-plugins.line.me/lineit/share?${query.toString().replaceAll("+", "%20")}`
+  }
+
   const copyUrlToClipboard = async (token: string) => {
     if (typeof window === "undefined") return
     const url = `${window.location.origin}/share/${token}`
@@ -851,7 +861,7 @@ export function GameEditor({ gameId, teamId, shareToken, isAdmin, onBack, player
                   asChild
                 >
                   <a
-                    href={`https://social-plugins.line.me/lineit/share?url=${encodeURIComponent(getShareUrl())}`}
+                    href={getLineShareHref()}
                     target="_blank"
                     rel="noopener noreferrer"
                   >
