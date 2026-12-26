@@ -1,6 +1,7 @@
 "use server"
 
 import { createServiceClient } from "@/lib/supabase/service"
+import { getTeamIdError } from "@/lib/team-id"
 import { SITE_URL } from "@/lib/constants"
 import { sendRegistrationConfirmEmail } from "@/lib/email"
 
@@ -17,8 +18,9 @@ export async function registerTeam(params: RegisterTeamParams): Promise<void> {
   const email = params.email.trim().toLowerCase()
   const password = params.password
 
-  if (!/^[a-z0-9-]+$/.test(teamId)) {
-    throw new Error("チームIDは英小文字、数字、ハイフンのみ使用できます")
+  const teamIdError = getTeamIdError(teamId)
+  if (teamIdError) {
+    throw new Error(teamIdError)
   }
   if (!teamName) {
     throw new Error("チーム名を入力してください")

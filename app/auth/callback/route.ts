@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
 import { sendTeamRegistrationEmail } from "@/lib/email";
+import { isReservedTeamId } from "@/lib/team-id";
 import { NextResponse } from "next/server";
 import type { EmailOtpType } from "@supabase/supabase-js";
 
@@ -48,6 +49,12 @@ export async function GET(request: Request) {
     .single();
 
   if (!existingTeam) {
+    // 確認メールの送信後に予約語へ追加されたIDで、開けないチームを作らないため
+    if (isReservedTeamId(teamId)) {
+      console.error("Reserved team id:", teamId);
+      return NextResponse.redirect(`${origin}/register?error=team_creation_failed`);
+    }
+
     const { error: insertError } = await db.from("teams").insert({
       id: teamId,
       name: teamName,

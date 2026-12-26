@@ -2,6 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server"
 import { createServiceClient } from "@/lib/supabase/service"
+import { getTeamIdError } from "@/lib/team-id"
 
 export async function createTeam(teamId: string, teamName: string): Promise<string> {
   const supabase = await createClient()
@@ -13,8 +14,9 @@ export async function createTeam(teamId: string, teamName: string): Promise<stri
     throw new Error("ログインが必要です")
   }
 
-  if (!/^[a-z0-9-]+$/.test(teamId)) {
-    throw new Error("チームIDは英小文字、数字、ハイフンのみ使用できます")
+  const teamIdError = getTeamIdError(teamId)
+  if (teamIdError) {
+    throw new Error(teamIdError)
   }
   if (!teamName.trim()) {
     throw new Error("チーム名を入力してください")

@@ -4,6 +4,8 @@ import Image from "next/image"
 import { Users, BarChart3, Calendar, ChevronRight, Share2, Smartphone, Trophy, ClipboardList, TrendingUp, Shield } from "lucide-react"
 import { APP_NAME, SITE_URL } from "@/lib/constants"
 import { ScoreSharingDemo } from "@/components/score-sharing-demo"
+import { GuideList } from "@/components/guide-article"
+import { GUIDES } from "@/lib/guides"
 
 export const metadata: Metadata = {
   title: "野球チームの成績管理アプリ | やきゅスコ",
@@ -328,6 +330,17 @@ export default function LandingPage() {
               <p className="text-muted-foreground">A. {a}</p>
             </div>
           ))}
+        </div>
+      </section>
+
+      {/* ガイド記事 */}
+      <section className="mx-auto max-w-3xl px-4 py-16">
+        <h2 className="mb-12 text-center text-3xl font-bold text-foreground">野球スコア・成績ガイド</h2>
+        <GuideList guides={GUIDES} />
+        <div className="mt-6 text-center">
+          <Link href="/guide" className="font-bold text-turf underline">
+            ガイド一覧を見る
+          </Link>
         </div>
       </section>
 
