@@ -86,14 +86,14 @@ function buildRegistrationConfirmHtml({
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>${APP_NAME} 本人確認</title>
   <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f1f5f9; margin: 0; padding: 24px; }
-    .container { max-width: 560px; margin: 0 auto; background: #ffffff; border-radius: 16px; padding: 40px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f2f2f2; margin: 0; padding: 24px; }
+    .container { max-width: 560px; margin: 0 auto; background: #ffffff; border-top: 4px solid #306d3c; padding: 40px; }
     .header { text-align: center; margin-bottom: 32px; }
-    .header h1 { font-size: 22px; color: #1e293b; margin: 0 0 8px; }
-    .header p { font-size: 14px; color: #64748b; margin: 0; }
-    .cta-box { display: block; background: #2563eb; border-radius: 8px; padding: 14px 20px; color: #ffffff; font-size: 15px; font-weight: 700; text-decoration: none; text-align: center; margin: 24px 0; }
-    .note { font-size: 12px; color: #94a3b8; text-align: center; margin-top: 8px; }
-    .footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid #e2e8f0; text-align: center; font-size: 12px; color: #94a3b8; }
+    .header h1 { font-size: 22px; color: #121212; margin: 0 0 8px; }
+    .header p { font-size: 14px; color: #555555; margin: 0; }
+    .cta-box { display: block; background: #306d3c; padding: 14px 20px; color: #ffffff; font-size: 15px; font-weight: 700; text-decoration: none; text-align: center; margin: 24px 0; }
+    .note { font-size: 12px; color: #555555; text-align: center; margin-top: 8px; }
+    .footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid #dedede; text-align: center; font-size: 12px; color: #555555; }
   </style>
 </head>
 <body>
@@ -103,7 +103,7 @@ function buildRegistrationConfirmHtml({
       <p><strong>${safeTeamName}</strong> の登録を完了するには、メールアドレスの確認が必要です</p>
     </div>
 
-    <p style="font-size:14px;color:#475569;margin:0 0 8px;">以下のボタンからチーム登録を完了してください：</p>
+    <p style="font-size:14px;color:#121212;margin:0 0 8px;">以下のボタンからチーム登録を完了してください：</p>
     <a href="${safeConfirmUrl}" class="cta-box">メールアドレスを確認する</a>
     <p class="note">このリンクの有効期限は1時間です</p>
 
@@ -161,14 +161,14 @@ function buildInviteHtml({ teamName, role, inviteUrl }: InviteHtmlParams): strin
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>${APP_NAME} 管理者招待</title>
   <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f1f5f9; margin: 0; padding: 24px; }
-    .container { max-width: 560px; margin: 0 auto; background: #ffffff; border-radius: 16px; padding: 40px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f2f2f2; margin: 0; padding: 24px; }
+    .container { max-width: 560px; margin: 0 auto; background: #ffffff; border-top: 4px solid #306d3c; padding: 40px; }
     .header { text-align: center; margin-bottom: 32px; }
-    .header h1 { font-size: 22px; color: #1e293b; margin: 0 0 8px; }
-    .header p { font-size: 14px; color: #64748b; margin: 0; }
-    .cta-box { display: block; background: #2563eb; border-radius: 8px; padding: 14px 20px; color: #ffffff; font-size: 15px; font-weight: 700; text-decoration: none; text-align: center; margin: 24px 0; }
-    .note { font-size: 12px; color: #94a3b8; text-align: center; margin-top: 8px; }
-    .footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid #e2e8f0; text-align: center; font-size: 12px; color: #94a3b8; }
+    .header h1 { font-size: 22px; color: #121212; margin: 0 0 8px; }
+    .header p { font-size: 14px; color: #555555; margin: 0; }
+    .cta-box { display: block; background: #306d3c; padding: 14px 20px; color: #ffffff; font-size: 15px; font-weight: 700; text-decoration: none; text-align: center; margin: 24px 0; }
+    .note { font-size: 12px; color: #555555; text-align: center; margin-top: 8px; }
+    .footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid #dedede; text-align: center; font-size: 12px; color: #555555; }
   </style>
 </head>
 <body>
@@ -178,7 +178,7 @@ function buildInviteHtml({ teamName, role, inviteUrl }: InviteHtmlParams): strin
       <p><strong>${safeTeamName}</strong> の${roleLabel}として ${APP_NAME} への招待が届いています</p>
     </div>
 
-    <p style="font-size:14px;color:#475569;margin:0 0 8px;">以下のボタンからパスワードを設定して、ログインしてください：</p>
+    <p style="font-size:14px;color:#121212;margin:0 0 8px;">以下のボタンからパスワードを設定して、ログインしてください：</p>
     <a href="${safeInviteUrl}" class="cta-box">パスワードを設定してはじめる</a>
     <p class="note">このリンクの有効期限は7日間です</p>
 
@@ -226,14 +226,14 @@ function buildPasswordResetHtml({ resetUrl }: { resetUrl: string }): string {
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>${APP_NAME} パスワード再設定</title>
   <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f1f5f9; margin: 0; padding: 24px; }
-    .container { max-width: 560px; margin: 0 auto; background: #ffffff; border-radius: 16px; padding: 40px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f2f2f2; margin: 0; padding: 24px; }
+    .container { max-width: 560px; margin: 0 auto; background: #ffffff; border-top: 4px solid #306d3c; padding: 40px; }
     .header { text-align: center; margin-bottom: 32px; }
-    .header h1 { font-size: 22px; color: #1e293b; margin: 0 0 8px; }
-    .header p { font-size: 14px; color: #64748b; margin: 0; }
-    .cta-box { display: block; background: #2563eb; border-radius: 8px; padding: 14px 20px; color: #ffffff; font-size: 15px; font-weight: 700; text-decoration: none; text-align: center; margin: 24px 0; }
-    .note { font-size: 12px; color: #94a3b8; text-align: center; margin-top: 8px; }
-    .footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid #e2e8f0; text-align: center; font-size: 12px; color: #94a3b8; }
+    .header h1 { font-size: 22px; color: #121212; margin: 0 0 8px; }
+    .header p { font-size: 14px; color: #555555; margin: 0; }
+    .cta-box { display: block; background: #306d3c; padding: 14px 20px; color: #ffffff; font-size: 15px; font-weight: 700; text-decoration: none; text-align: center; margin: 24px 0; }
+    .note { font-size: 12px; color: #555555; text-align: center; margin-top: 8px; }
+    .footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid #dedede; text-align: center; font-size: 12px; color: #555555; }
   </style>
 </head>
 <body>
@@ -243,7 +243,7 @@ function buildPasswordResetHtml({ resetUrl }: { resetUrl: string }): string {
       <p>${APP_NAME} のパスワード再設定リクエストを受け付けました</p>
     </div>
 
-    <p style="font-size:14px;color:#475569;margin:0 0 8px;">以下のボタンから新しいパスワードを設定してください：</p>
+    <p style="font-size:14px;color:#121212;margin:0 0 8px;">以下のボタンから新しいパスワードを設定してください：</p>
     <a href="${safeResetUrl}" class="cta-box">パスワードを再設定する</a>
     <p class="note">このリンクの有効期限は1時間です</p>
 
@@ -271,18 +271,18 @@ function buildHtml({ teamName, teamUrl }: HtmlParams): string {
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>${APP_NAME} チーム登録完了</title>
   <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f1f5f9; margin: 0; padding: 24px; }
-    .container { max-width: 560px; margin: 0 auto; background: #ffffff; border-radius: 16px; padding: 40px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f2f2f2; margin: 0; padding: 24px; }
+    .container { max-width: 560px; margin: 0 auto; background: #ffffff; border-top: 4px solid #306d3c; padding: 40px; }
     .header { text-align: center; margin-bottom: 32px; }
-    .header h1 { font-size: 22px; color: #1e293b; margin: 0 0 8px; }
-    .header p { font-size: 14px; color: #64748b; margin: 0; }
-    .team-url-box { display: block; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 14px 20px; color: #2563eb; font-size: 15px; font-weight: 600; text-decoration: none; text-align: center; margin: 24px 0; }
-    .section-title { font-size: 15px; font-weight: 700; color: #1e293b; margin: 28px 0 12px; }
+    .header h1 { font-size: 22px; color: #121212; margin: 0 0 8px; }
+    .header p { font-size: 14px; color: #555555; margin: 0; }
+    .team-url-box { display: block; background: #def1e0; border: 1px solid #306d3c; padding: 14px 20px; color: #306d3c; font-size: 15px; font-weight: 600; text-decoration: none; text-align: center; margin: 24px 0; }
+    .section-title { font-size: 15px; font-weight: 700; color: #121212; margin: 28px 0 12px; }
     .steps { list-style: none; padding: 0; margin: 0; }
-    .steps li { display: flex; align-items: flex-start; gap: 12px; padding: 10px 0; border-bottom: 1px solid #f1f5f9; font-size: 14px; color: #475569; }
+    .steps li { display: flex; align-items: flex-start; gap: 12px; padding: 10px 0; border-bottom: 1px solid #dedede; font-size: 14px; color: #121212; }
     .steps li:last-child { border-bottom: none; }
-    .step-num { font-weight: 700; color: #1e293b; flex-shrink: 0; }
-    .footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid #e2e8f0; text-align: center; font-size: 12px; color: #94a3b8; }
+    .step-num { font-weight: 700; color: #121212; flex-shrink: 0; }
+    .footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid #dedede; text-align: center; font-size: 12px; color: #555555; }
   </style>
 </head>
 <body>
@@ -292,7 +292,7 @@ function buildHtml({ teamName, teamUrl }: HtmlParams): string {
       <p>${APP_NAME} へようこそ、<strong>${safeTeamName}</strong> の管理者さん！</p>
     </div>
 
-    <p style="font-size:14px;color:#475569;margin:0 0 8px;">チームページはこちらからアクセスできます：</p>
+    <p style="font-size:14px;color:#121212;margin:0 0 8px;">チームページはこちらからアクセスできます：</p>
     <a href="${safeTeamUrl}" class="team-url-box">${safeTeamUrl}</a>
 
     <p class="section-title">はじめにやること</p>
@@ -374,16 +374,16 @@ function buildContactHtml({ teamName, fromName, fromEmail, message }: ContactHtm
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>${APP_NAME} 問い合わせ</title>
   <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f1f5f9; margin: 0; padding: 24px; }
-    .container { max-width: 560px; margin: 0 auto; background: #ffffff; border-radius: 16px; padding: 40px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f2f2f2; margin: 0; padding: 24px; }
+    .container { max-width: 560px; margin: 0 auto; background: #ffffff; border-top: 4px solid #306d3c; padding: 40px; }
     .header { text-align: center; margin-bottom: 32px; }
-    .header h1 { font-size: 22px; color: #1e293b; margin: 0 0 8px; }
-    .header p { font-size: 14px; color: #64748b; margin: 0; }
-    .field-label { font-size: 12px; font-weight: 700; color: #64748b; margin: 20px 0 4px; }
-    .field-value { font-size: 14px; color: #1e293b; white-space: pre-wrap; word-break: break-word; }
-    .message-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 16px; margin-top: 4px; }
-    .warning { margin-top: 28px; padding: 12px 16px; background: #fef3c7; border-radius: 8px; font-size: 12px; color: #92400e; }
-    .footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid #e2e8f0; text-align: center; font-size: 12px; color: #94a3b8; }
+    .header h1 { font-size: 22px; color: #121212; margin: 0 0 8px; }
+    .header p { font-size: 14px; color: #555555; margin: 0; }
+    .field-label { font-size: 12px; font-weight: 700; color: #555555; margin: 20px 0 4px; }
+    .field-value { font-size: 14px; color: #121212; white-space: pre-wrap; word-break: break-word; }
+    .message-box { background: #f2f2f2; border: 1px solid #dedede; padding: 16px; margin-top: 4px; }
+    .warning { margin-top: 28px; padding: 12px 16px; background: #ffe4e1; font-size: 12px; color: #be2e31; }
+    .footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid #dedede; text-align: center; font-size: 12px; color: #555555; }
   </style>
 </head>
 <body>
