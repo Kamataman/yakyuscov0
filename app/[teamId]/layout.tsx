@@ -23,9 +23,10 @@ export default async function TeamLayout({ children, params }: Props) {
   }
 
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="flex min-h-dvh flex-col">
       <AppHeader teamName={data.name} />
-      <div className="flex-1">{children}</div>
+      {/* モバイルは固定タブバーに隠れないよう、その高さ分の余白を取る */}
+      <div className="flex-1 pb-16 md:pb-0">{children}</div>
       <AppFooter />
     </div>
   )
