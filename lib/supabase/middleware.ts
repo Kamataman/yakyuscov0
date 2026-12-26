@@ -26,9 +26,11 @@ export async function updateSession(request: NextRequest) {
   );
 
   // セッショントークンを自動リフレッシュ
-  // createServerClient と getUser の間にロジックを挟まないこと
+  // createServerClient と getSession の間にロジックを挟まないこと
+  // getUser は毎回 Supabase と通信し、全画面の表示が遅れるため使わない。getSession は期限が近いときだけ通信する。
+  // getSession の結果は検証されていないため、権限の判定には使わないこと（判定は lib/auth.ts の getUser で行う）
   try {
-    await supabase.auth.getUser();
+    await supabase.auth.getSession();
   } catch (error) {
     // Supabaseの一時的な障害でサイト全体が500になるのを防ぐ。
     // リフレッシュに失敗しても未ログイン扱いで描画を継続させる。
