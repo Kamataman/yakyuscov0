@@ -24,15 +24,36 @@ export function getSeasonYear(isoDate: string): number {
   return Number(matched[1])
 }
 
-/** 現在（日本時間）の年度を返す */
-export function getCurrentSeasonYear(now: Date = new Date()): number {
-  const isoDate = new Intl.DateTimeFormat("en-CA", {
+/** 現在（日本時間）の日付をISO形式で返す */
+function getCurrentIsoDate(now: Date): string {
+  return new Intl.DateTimeFormat("en-CA", {
     timeZone: TEAM_TIME_ZONE,
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
   }).format(now)
-  return getSeasonYear(isoDate)
+}
+
+/** 現在（日本時間）の年度を返す */
+export function getCurrentSeasonYear(now: Date = new Date()): number {
+  return getSeasonYear(getCurrentIsoDate(now))
+}
+
+/**
+ * 年間表彰のバナーを出す年度を返す。表示期間は12月〜翌2月で、期間外は null。
+ * 1月・2月は前年の表彰を出す。
+ */
+export function getAwardsBannerSeason(now: Date = new Date()): number | null {
+  const isoDate = getCurrentIsoDate(now)
+  const year = getSeasonYear(isoDate)
+  const month = Number(isoDate.slice(5, 7))
+  if (month === 12) return year
+  return month <= 2 ? year - 1 : null
+}
+
+/** 年間表彰がまだ確定していない（その年の11月までの）年度か */
+export function isAwardsInProgress(season: number, now: Date = new Date()): boolean {
+  return season === getCurrentSeasonYear(now) && getAwardsBannerSeason(now) !== season
 }
 
 /** 試合が存在する年度を新しい順に列挙する */
@@ -82,4 +103,9 @@ export function formatSeasonLabel(season: SeasonFilter): string {
 /** 年度切り替えリンクの href を組み立てる */
 export function seasonHref(basePath: string, season: SeasonFilter): string {
   return `${basePath}?season=${season}`
+}
+
+/** 年間表彰ページのパス */
+export function awardsPath(teamId: string, season: number): string {
+  return `/${teamId}/awards/${season}`
 }

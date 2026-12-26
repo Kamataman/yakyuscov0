@@ -1,7 +1,7 @@
 import type { Metadata } from "next"
 import Link from "next/link"
 import Image from "next/image"
-import { Calendar, MessageCircle, PlusCircle } from "lucide-react"
+import { Calendar, MessageCircle, PlusCircle, Trophy } from "lucide-react"
 import { buildTeamDescription, fetchTeamSeoProfile, noindexMetadata } from "@/lib/seo"
 import { createServiceClient } from "@/lib/supabase/service"
 import { requireTeamAdmin } from "@/lib/auth"
@@ -16,7 +16,15 @@ import {
   summarizeTeamRecord,
   type InningScoreLike,
 } from "@/lib/game-score"
-import { defaultSeason, filterBySeason, formatSeasonLabel, listSeasonYears, seasonHref } from "@/lib/season"
+import {
+  awardsPath,
+  defaultSeason,
+  filterBySeason,
+  formatSeasonLabel,
+  getAwardsBannerSeason,
+  listSeasonYears,
+  seasonHref,
+} from "@/lib/season"
 import { TeamRecordSummary } from "@/components/team-record-summary"
 
 interface GameSummary {
@@ -120,6 +128,9 @@ export default async function TeamDashboardPage({ params }: Props) {
       getGameResult(calculateGameTotals(game, game.inning_scores || []))
     )
   )
+
+  const awardsSeason = getAwardsBannerSeason()
+  const showAwardsBanner = awardsSeason !== null && seasons.includes(awardsSeason)
 
   return (
     <main className="min-h-screen bg-background">
@@ -227,6 +238,23 @@ export default async function TeamDashboardPage({ params }: Props) {
             </div>
             <TeamRecordSummary record={seasonRecord} className="mt-3" />
           </div>
+        )}
+
+        {/* 年間表彰（年末年始のみ） */}
+        {showAwardsBanner && (
+          <Link
+            href={awardsPath(teamId, awardsSeason)}
+            className="diagonal-cut-lg mt-8 flex items-center gap-4 bg-foreground py-5 pl-10 pr-5 text-background transition-opacity hover:opacity-90 active:scale-[0.98]"
+          >
+            <Trophy aria-hidden className="h-9 w-9 shrink-0" />
+            <span className="min-w-0 flex-1">
+              <span className="block text-xl font-black leading-tight">
+                <span className="font-display">{awardsSeason}</span>年 年間表彰
+              </span>
+              <span className="mt-1 block text-sm text-background/80">個人タイトルの受賞者を発表</span>
+            </span>
+            <LinkPendingIndicator className="h-5 w-5" />
+          </Link>
         )}
 
         {/* 直近の試合 */}
