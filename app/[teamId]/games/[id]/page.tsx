@@ -14,6 +14,7 @@ import { buildActiveRanges } from "@/lib/lineup-assignment"
 import { isGameContentThin } from "@/lib/ai/thin-check"
 import { getReactionState } from "@/lib/reactions"
 import { ReactionButton } from "@/components/reaction-button"
+import { ShareResultButton } from "@/components/share-result-button"
 import { ViewCounter } from "@/components/view-counter"
 import { DeleteButton } from "./delete-button"
 import { PitcherResultsSection } from "./pitcher-results-section"
@@ -58,7 +59,7 @@ export default async function GameDetailPage({ params }: Props) {
   const { teamId, id: gameId } = await params
   const supabase = createServiceClient()
 
-  const [adminSession, gameResult, inningScoresResult, rawLineupResult, battingResultsResult, rawPitcherResult, reactionState] =
+  const [adminSession, gameResult, inningScoresResult, rawLineupResult, battingResultsResult, rawPitcherResult, reactionState, team] =
     await Promise.all([
       requireTeamAdmin(teamId),
       supabase.from("games").select("*").eq("id", gameId).single(),
@@ -71,6 +72,7 @@ export default async function GameDetailPage({ params }: Props) {
       // 表示はクライアント側の localStorage に任せ、実際の重複判定は
       // POST /api/reactions 側で行う（公開ページをソルト設定に依存させない）。
       getReactionState({ teamId, targetType: "game", targetId: gameId, kind: "nice_game" }),
+      fetchTeamSeoProfile(teamId),
     ])
 
   if (gameResult.error || !gameResult.data) notFound()
@@ -223,8 +225,8 @@ export default async function GameDetailPage({ params }: Props) {
         </div>
 
         <div className="space-y-3 border-b border-border pb-6">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div>
+          <div className="flex items-start justify-between gap-4">
+            <div className="min-w-0 flex-1">
               <p className="text-sm text-muted-foreground">{game.date}</p>
               <p className="text-xl font-black text-foreground md:text-2xl">vs {game.opponent}</p>
               {game.location && <p className="text-sm text-muted-foreground">{game.location}</p>}
@@ -238,6 +240,10 @@ export default async function GameDetailPage({ params }: Props) {
                   initialCount={reactionState.count}
                 />
                 <ViewCounter teamId={teamId} gameId={gameId} initialCount={game.view_count ?? 0} />
+                <ShareResultButton
+                  path={`/${teamId}/games/${gameId}`}
+                  text={`${team ? `${team.name} ` : ""}vs ${game.opponent}(${game.date})の試合結果`}
+                />
               </div>
             </div>
             <div className="text-right">
