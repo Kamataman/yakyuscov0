@@ -8,13 +8,14 @@ interface ShareResultButtonProps {
   path: string
   /** URLに添える文面 */
   text: string
+  label?: string
 }
 
 /**
- * 試合結果の閲覧用URLを共有するボタン。
+ * 試合結果や年間表彰の閲覧用URLを共有するボタン。
  * 端末の共有メニューを開き、対応していない環境ではURLをコピーする。
  */
-export function ShareResultButton({ path, text }: ShareResultButtonProps) {
+export function ShareResultButton({ path, text, label = "結果を共有" }: ShareResultButtonProps) {
   const [isCopied, setIsCopied] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const resetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -44,7 +45,7 @@ export function ShareResultButton({ path, text }: ShareResultButtonProps) {
     } catch (e) {
       // 共有メニューを閉じただけの場合はエラーではない
       if (e instanceof DOMException && e.name === "AbortError") return
-      console.error("試合結果の共有に失敗しました:", e)
+      console.error("共有に失敗しました:", e)
       setError("共有できませんでした。ブラウザのURLをコピーしてください。")
     }
   }
@@ -57,7 +58,7 @@ export function ShareResultButton({ path, text }: ShareResultButtonProps) {
         className="flex items-center gap-1.5 border border-turf px-2.5 py-1 text-sm font-bold text-turf transition-colors hover:bg-turf hover:text-turf-foreground active:scale-[0.98]"
       >
         {isCopied ? <Check aria-hidden className="h-4 w-4" /> : <Share2 aria-hidden className="h-4 w-4" />}
-        <span aria-live="polite">{isCopied ? "コピーしました" : "結果を共有"}</span>
+        <span aria-live="polite">{isCopied ? "コピーしました" : label}</span>
       </button>
       {error && <p role="alert" className="text-sm text-stitch">{error}</p>}
     </div>
