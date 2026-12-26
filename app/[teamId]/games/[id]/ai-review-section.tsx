@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useTransition } from "react"
+import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { AlertTriangle, Loader2, RefreshCw, Sparkles, Trash2 } from "lucide-react"
 import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog"
@@ -16,55 +16,61 @@ interface AiReviewSectionProps {
   aiFeatureEnabled: boolean
 }
 
-async function requestAiReview(gameId: string, method: "POST" | "DELETE"): Promise<string | null> {
+interface ReviewState {
+  review: string | null
+  count: number
+}
+
+async function requestAiReview(gameId: string, method: "POST" | "DELETE"): Promise<Partial<ReviewState>> {
   const response = await fetch(`/api/games/${gameId}/ai-review`, { method })
   const data = await response.json().catch(() => null)
   if (!response.ok) {
     throw new Error(data?.error ?? "処理に失敗しました")
   }
-  return data
+  return data ?? {}
 }
 
 export function AiReviewSection({
   gameId,
   isAdmin,
-  aiReview,
+  aiReview: savedReview,
   aiReviewError,
-  regenerateCount,
+  regenerateCount: savedCount,
   canGenerate,
   aiFeatureEnabled,
 }: AiReviewSectionProps) {
   const router = useRouter()
-  const [isPending, startTransition] = useTransition()
+  // useTransition は使わない。通信を transition に含めると、終わるまで他の画面への遷移も止まってしまう
+  const [isPending, setIsPending] = useState(false)
+  // 操作の結果。router.refresh() の反映を待たずに表示する
+  const [latest, setLatest] = useState<ReviewState | null>(null)
+  const aiReview = latest ? latest.review : savedReview
+  const regenerateCount = latest ? latest.count : savedCount
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   // 直近の操作結果（このタブに残っていた場合の即時表示用）。離脱していた場合はaiReviewError（DB保存分）で代替する
   const [localError, setLocalError] = useState<string | null>(null)
 
   if (!aiReview && (!isAdmin || !aiFeatureEnabled)) return null
 
-  const handleGenerate = () => {
+  const runRequest = async (method: "POST" | "DELETE", fallbackMessage: string) => {
     setLocalError(null)
-    startTransition(async () => {
-      try {
-        await requestAiReview(gameId, "POST")
-      } catch (err) {
-        setLocalError(err instanceof Error ? err.message : "生成に失敗しました")
-      }
-      router.refresh()
-    })
+    setIsPending(true)
+    try {
+      const result = await requestAiReview(gameId, method)
+      setLatest({ review: result.review ?? null, count: result.count ?? regenerateCount })
+    } catch (err) {
+      setLocalError(err instanceof Error ? err.message : fallbackMessage)
+    } finally {
+      setIsPending(false)
+    }
+    router.refresh()
   }
+
+  const handleGenerate = () => runRequest("POST", "生成に失敗しました")
 
   const handleDelete = () => {
     setDeleteDialogOpen(false)
-    setLocalError(null)
-    startTransition(async () => {
-      try {
-        await requestAiReview(gameId, "DELETE")
-      } catch (err) {
-        setLocalError(err instanceof Error ? err.message : "削除に失敗しました")
-      }
-      router.refresh()
-    })
+    return runRequest("DELETE", "削除に失敗しました")
   }
 
   const remainingCount = AI_REVIEW_MAX_REGENERATE_COUNT - regenerateCount
