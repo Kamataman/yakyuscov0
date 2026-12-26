@@ -207,12 +207,12 @@ export function ScoreSharingDemo() {
       <div className="flex flex-col items-center gap-8 md:flex-row md:items-start md:justify-center">
         {/* フォンフレーム */}
         <div
-          className="animate-in fade-in slide-in-from-bottom-4 duration-700 mx-auto w-[300px] shrink-0 rounded-[40px] bg-slate-900 p-3 shadow-2xl ring-1 ring-white/10"
+          className="animate-in fade-in slide-in-from-bottom-4 duration-700 mx-auto w-[300px] shrink-0 rounded-[40px] bg-foreground p-3 shadow-2xl ring-1 ring-white/10"
           aria-hidden="true"
         >
           {/* ノッチ */}
           <div className="mb-2 flex items-center justify-center">
-            <div className="h-1.5 w-16 rounded-full bg-slate-700" />
+            <div className="h-1.5 w-16 rounded-full bg-background/30" />
           </div>
 
           {/* スクリーン */}
@@ -317,7 +317,7 @@ export function ScoreSharingDemo() {
 
           {/* ホームインジケーター */}
           <div className="mt-2 flex justify-center">
-            <div className="h-1 w-20 rounded-full bg-slate-700" />
+            <div className="h-1 w-20 rounded-full bg-background/30" />
           </div>
         </div>
 
