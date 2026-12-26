@@ -2,10 +2,11 @@
 
 import { useState } from "react"
 import Link from "next/link"
-import { ChevronDown, ChevronUp } from "lucide-react"
+import { ChevronDown, ChevronUp, CircleHelp } from "lucide-react"
 import { formatCount, formatDecimal, formatOuts, formatRate, type BattingStats, type PitchingStats } from "@/lib/stats"
 import { formatSeasonLabel, type SeasonFilter as SeasonValue } from "@/lib/season"
 import { SeasonFilter } from "@/components/season-filter"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { cn } from "@/lib/utils"
 
 interface PlayerBattingStats {
@@ -101,6 +102,21 @@ const PITCHING_COLUMNS: Array<{
   { key: "whip", label: "WHIP", shortLabel: "WHIP", format: formatDecimal, primary: true },
   { key: "strikeoutRate", label: "K/9", shortLabel: "K/9", format: formatDecimal },
   { key: "walkRate", label: "BB/9", shortLabel: "BB/9", format: formatDecimal },
+]
+
+const BATTING_DESCRIPTIONS = [
+  { label: "打率", formula: "安打 / 打数" },
+  { label: "出塁率", formula: "(安打+四球+死球) / (打数+四球+死球+犠飛)" },
+  { label: "長打率", formula: "塁打 / 打数" },
+  { label: "得点圏打率", formula: "二塁または三塁に走者がいる打席での 安打 / 打数" },
+  { label: "OPS", formula: "出塁率 + 長打率" },
+]
+
+const PITCHING_DESCRIPTIONS = [
+  { label: "防御率", formula: "自責点 x 9 / 投球回" },
+  { label: "WHIP", formula: "(被安打+四球) / 投球回" },
+  { label: "K/9", formula: "奪三振 x 9 / 投球回" },
+  { label: "BB/9", formula: "四球 x 9 / 投球回" },
 ]
 
 interface StatsClientProps {
@@ -236,12 +252,30 @@ export function StatsClient({
           </button>
         </div>
 
-        <p className="mb-2 text-xs text-muted-foreground">
-          {formatSeasonLabel(season)}・{seasonGamesCount}試合 /{" "}
-          {activeTab === "batting"
-            ? `規定打席: ${qualifiedPlateAppearancesLabel}以上（未到達選手は網掛け表示）`
-            : `規定投球回: ${qualifiedInningsPitchedLabel}以上（未到達選手は網掛け表示）`}
-        </p>
+        <div className="mb-2 flex items-center justify-between gap-3">
+          <p className="text-xs text-muted-foreground">
+            {formatSeasonLabel(season)}・{seasonGamesCount}試合 /{" "}
+            {activeTab === "batting"
+              ? `規定打席: ${qualifiedPlateAppearancesLabel}以上（未到達選手は網掛け表示）`
+              : `規定投球回: ${qualifiedInningsPitchedLabel}以上（未到達選手は網掛け表示）`}
+          </p>
+          <Popover>
+            <PopoverTrigger className="flex shrink-0 items-center gap-1 py-1 text-xs font-bold text-turf hover:underline">
+              <CircleHelp aria-hidden className="h-4 w-4" />
+              指標の説明
+            </PopoverTrigger>
+            <PopoverContent align="end" className="w-80 max-w-[calc(100vw-2rem)]">
+              <dl className="space-y-2 text-xs">
+                {(activeTab === "batting" ? BATTING_DESCRIPTIONS : PITCHING_DESCRIPTIONS).map(({ label, formula }) => (
+                  <div key={label} className="flex gap-3">
+                    <dt className="w-20 shrink-0 font-bold text-foreground">{label}</dt>
+                    <dd className="text-muted-foreground">{formula}</dd>
+                  </div>
+                ))}
+              </dl>
+            </PopoverContent>
+          </Popover>
+        </div>
 
         {activeTab === "batting" ? (
           battingStats.length === 0 ? (
@@ -255,15 +289,15 @@ export function StatsClient({
             </div>
           ) : (
             <div className="border border-border overflow-hidden">
-              <div className="overflow-x-auto">
+              <div className="max-h-[calc(100dvh-12rem)] overflow-auto">
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b border-border bg-muted">
-                      <th className="sticky left-0 z-10 bg-muted px-3 py-3 text-left cursor-pointer hover:bg-muted-foreground/10 whitespace-nowrap" onClick={() => handleBattingSort("playerName")}>
+                      <th className="sticky left-0 top-0 z-30 bg-muted px-3 py-3 text-left cursor-pointer shadow-[inset_0_-1px_0_var(--border)] hover:bg-border whitespace-nowrap" onClick={() => handleBattingSort("playerName")}>
                         <span className="flex items-center gap-1">選手名<SortIcon active={battingSortKey === "playerName"} direction={battingSortDirection} /></span>
                       </th>
                       {visibleBattingColumns.map((col) => (
-                        <th key={col.key} className="px-2 py-3 text-center cursor-pointer hover:bg-muted-foreground/10 vertical-text" onClick={() => handleBattingSort(col.key)} title={col.label}>
+                        <th key={col.key} className="sticky top-0 z-20 bg-muted px-2 py-3 text-center cursor-pointer shadow-[inset_0_-1px_0_var(--border)] hover:bg-border vertical-text" onClick={() => handleBattingSort(col.key)} title={col.label}>
                           {col.label}<SortIcon active={battingSortKey === col.key} direction={battingSortDirection} />
                         </th>
                       ))}
@@ -307,15 +341,15 @@ export function StatsClient({
             </div>
           ) : (
             <div className="border border-border overflow-hidden">
-              <div className="overflow-x-auto">
+              <div className="max-h-[calc(100dvh-12rem)] overflow-auto">
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b border-border bg-muted">
-                      <th className="sticky left-0 z-10 bg-muted px-3 py-3 text-left cursor-pointer hover:bg-muted-foreground/10 whitespace-nowrap" onClick={() => handlePitchingSort("playerName")}>
+                      <th className="sticky left-0 top-0 z-30 bg-muted px-3 py-3 text-left cursor-pointer shadow-[inset_0_-1px_0_var(--border)] hover:bg-border whitespace-nowrap" onClick={() => handlePitchingSort("playerName")}>
                         <span className="flex items-center gap-1">投手名<SortIcon active={pitchingSortKey === "playerName"} direction={pitchingSortDirection} /></span>
                       </th>
                       {visiblePitchingColumns.map((col) => (
-                        <th key={col.key} className="px-2 py-3 text-center cursor-pointer hover:bg-muted-foreground/10 vertical-text" onClick={() => handlePitchingSort(col.key)} title={col.label}>
+                        <th key={col.key} className="sticky top-0 z-20 bg-muted px-2 py-3 text-center cursor-pointer shadow-[inset_0_-1px_0_var(--border)] hover:bg-border vertical-text" onClick={() => handlePitchingSort(col.key)} title={col.label}>
                           {col.label}<SortIcon active={pitchingSortKey === col.key} direction={pitchingSortDirection} />
                         </th>
                       ))}
@@ -348,26 +382,6 @@ export function StatsClient({
             </div>
           )
         )}
-
-        <div className="mt-4 border border-border p-4">
-          <h3 className="mb-2 text-sm font-bold text-foreground">指標の説明</h3>
-          {activeTab === "batting" ? (
-            <div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground md:grid-cols-3 lg:grid-cols-4">
-              <div><span className="font-medium text-foreground">打率</span>: 安打 / 打数</div>
-              <div><span className="font-medium text-foreground">出塁率</span>: (安打+四球+死球) / (打数+四球+死球+犠飛)</div>
-              <div><span className="font-medium text-foreground">長打率</span>: 塁打 / 打数</div>
-              <div><span className="font-medium text-foreground">得点圏打率</span>: 二塁または三塁に走者がいる打席での 安打 / 打数</div>
-              <div><span className="font-medium text-foreground">OPS</span>: 出塁率 + 長打率</div>
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground md:grid-cols-3 lg:grid-cols-4">
-              <div><span className="font-medium text-foreground">防御率</span>: 自責点 x 9 / 投球回</div>
-              <div><span className="font-medium text-foreground">WHIP</span>: (被安打+四球) / 投球回</div>
-              <div><span className="font-medium text-foreground">K/9</span>: 奪三振 x 9 / 投球回</div>
-              <div><span className="font-medium text-foreground">BB/9</span>: 四球 x 9 / 投球回</div>
-            </div>
-          )}
-        </div>
       </div>
     </main>
   )
