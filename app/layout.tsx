@@ -8,6 +8,8 @@ const zenKakuGothicNew = Zen_Kaku_Gothic_New({
   subsets: ['latin'],
   weight: ['400', '500', '700', '900'],
   variable: '--font-zen-kaku-gothic-new',
+  // 日本語フォントは約360個に分割されており、先読みすると使わない文字の分まで全て読み込まれる
+  preload: false,
 })
 const oswald = Oswald({
   subsets: ['latin'],
