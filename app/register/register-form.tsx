@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Loader2, Eye, EyeOff } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
+import { getTeamIdError } from "@/lib/team-id";
 import { registerTeam } from "./actions";
 
 type Props = {
@@ -41,8 +42,9 @@ export default function RegisterForm({ termsText, privacyText }: Props) {
       setError("チームIDを入力してください");
       return;
     }
-    if (!/^[a-z0-9-]+$/.test(form.teamId)) {
-      setError("チームIDは英小文字、数字、ハイフンのみ使用できます");
+    const teamIdError = getTeamIdError(form.teamId);
+    if (teamIdError) {
+      setError(teamIdError);
       return;
     }
     if (!form.teamName.trim()) {

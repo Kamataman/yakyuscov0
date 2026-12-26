@@ -1,6 +1,7 @@
 import type { MetadataRoute } from 'next'
 import { SITE_URL } from '@/lib/constants'
 import { createServiceClient } from '@/lib/supabase/service'
+import { GUIDES, guidePath } from '@/lib/guides'
 import { selectIndexableTeams, type IndexableTeam } from '@/lib/seo'
 
 // sitemapをビルド時に固定すると新規チームがデプロイまで反映されず、
@@ -56,6 +57,17 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: 'weekly',
       priority: 0.6,
     },
+    {
+      url: `${SITE_URL}/guide`,
+      changeFrequency: 'monthly',
+      priority: 0.8,
+    },
+    ...GUIDES.map((guide) => ({
+      url: `${SITE_URL}${guidePath(guide)}`,
+      lastModified: guide.updatedAt,
+      changeFrequency: 'monthly' as const,
+      priority: 0.8,
+    })),
   ]
 
   const teams = await fetchIndexableTeams()

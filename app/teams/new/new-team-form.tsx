@@ -4,6 +4,7 @@ import { useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { ArrowLeft, Loader2 } from "lucide-react"
+import { getTeamIdError } from "@/lib/team-id"
 import { createTeam } from "./actions"
 
 export function NewTeamForm() {
@@ -26,8 +27,9 @@ export function NewTeamForm() {
       setError("チームIDを入力してください")
       return
     }
-    if (!/^[a-z0-9-]+$/.test(teamId)) {
-      setError("チームIDは英小文字、数字、ハイフンのみ使用できます")
+    const teamIdError = getTeamIdError(teamId)
+    if (teamIdError) {
+      setError(teamIdError)
       return
     }
     if (!teamName.trim()) {
