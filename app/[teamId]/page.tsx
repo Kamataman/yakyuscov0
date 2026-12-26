@@ -224,22 +224,6 @@ export default async function TeamDashboardPage({ params }: Props) {
           </div>
         )}
 
-        {/* 年度の成績 */}
-        {seasons.length > 0 && (
-          <div className="mt-8">
-            <div className="flex items-baseline justify-between border-b-4 border-foreground pb-2">
-              <h2 className="text-lg font-bold text-foreground">{formatSeasonLabel(currentSeason)}の成績</h2>
-              <Link
-                href={seasonHref(`/${teamId}/games`, currentSeason)}
-                className="text-sm font-medium text-turf transition-all duration-200 hover:underline active:opacity-75"
-              >
-                試合一覧へ
-              </Link>
-            </div>
-            <TeamRecordSummary record={seasonRecord} className="mt-3" />
-          </div>
-        )}
-
         {/* 年間表彰（年末年始のみ） */}
         {showAwardsBanner && (
           <Link
@@ -255,6 +239,22 @@ export default async function TeamDashboardPage({ params }: Props) {
             </span>
             <LinkPendingIndicator className="h-5 w-5" />
           </Link>
+        )}
+
+        {/* 年度の成績 */}
+        {seasons.length > 0 && (
+          <div className="mt-8">
+            <div className="flex items-baseline justify-between border-b-4 border-foreground pb-2">
+              <h2 className="text-lg font-bold text-foreground">{formatSeasonLabel(currentSeason)}の成績</h2>
+              <Link
+                href={seasonHref(`/${teamId}/games`, currentSeason)}
+                className="text-sm font-medium text-turf transition-all duration-200 hover:underline active:opacity-75"
+              >
+                試合一覧へ
+              </Link>
+            </div>
+            <TeamRecordSummary record={seasonRecord} className="mt-3" />
+          </div>
         )}
 
         {/* 直近の試合 */}
