@@ -1,5 +1,6 @@
 import type { MetadataRoute } from 'next'
 import { SITE_URL } from '@/lib/constants'
+import { fetchAllRows } from '@/lib/supabase/fetch-all'
 import { createServiceClient } from '@/lib/supabase/service'
 import { GUIDES, guidePath } from '@/lib/guides'
 import { selectIndexableTeams, type IndexableTeam } from '@/lib/seo'
@@ -14,25 +15,19 @@ async function fetchIndexableTeams(): Promise<IndexableTeam[]> {
   try {
     const supabase = createServiceClient()
 
-    const [teamsResult, gamesResult, playersResult] = await Promise.all([
-      supabase.from('teams').select('id'),
-      supabase.from('games').select('team_id, updated_at'),
-      supabase.from('players').select('team_id'),
+    const [teams, games, players] = await Promise.all([
+      fetchAllRows('チーム', (from, to) =>
+        supabase.from('teams').select('id', { count: 'exact' }).order('id').range(from, to),
+      ),
+      fetchAllRows('試合', (from, to) =>
+        supabase.from('games').select('team_id, updated_at', { count: 'exact' }).order('id').range(from, to),
+      ),
+      fetchAllRows('選手', (from, to) =>
+        supabase.from('players').select('team_id', { count: 'exact' }).order('id').range(from, to),
+      ),
     ])
 
-    const errors = [teamsResult.error, gamesResult.error, playersResult.error]
-      .filter((error) => error !== null)
-      .map((error) => error.message)
-
-    if (errors.length > 0) {
-      throw new Error(errors.join(' / '))
-    }
-
-    return selectIndexableTeams(
-      teamsResult.data ?? [],
-      gamesResult.data ?? [],
-      playersResult.data ?? [],
-    )
+    return selectIndexableTeams(teams, games, players)
   } catch (error) {
     // sitemap生成の失敗でビルドやクローラーへの応答を止めたくないため、
     // ログを残したうえで静的URLのみのsitemapに縮退させる。

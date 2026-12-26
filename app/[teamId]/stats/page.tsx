@@ -1,5 +1,6 @@
 import type { Metadata } from "next"
 import { createServiceClient } from "@/lib/supabase/service"
+import { fetchAllRowsByIds } from "@/lib/supabase/fetch-all"
 import { requireTeamAdmin } from "@/lib/auth"
 import { buildTeamDescription, fetchTeamSeoProfile, noindexMetadata } from "@/lib/seo"
 import { calculateBattingStats, calculatePitchingStats, type BattingStats, type PitchingStats } from "@/lib/stats"
@@ -77,53 +78,58 @@ export default async function StatsPage({ params, searchParams }: Props) {
     )
   }
 
-  const [battingResultsResult, lineupResult, pitcherResultsResult, allPitcherGameIdsResult] = await Promise.all([
-    supabase.from("batting_results").select("*").in("game_id", gameIds),
-    supabase.from("lineup_entries")
-      .select("player_id, player_name, game_id, batting_order, is_substitute, entered_inning, positions, is_helper, players(name)")
-      .in("game_id", gameIds)
-      .order("batting_order")
-      .order("entered_inning", { nullsFirst: true }),
-    supabase.from("pitcher_results")
-      .select("*, players(name)")
-      .eq("is_helper", false)
-      .in("game_id", gameIds),
+  const [battingResults, rawLineupRows, pitcherResults, allPitcherGameIds] = await Promise.all([
+    fetchAllRowsByIds("打撃結果", gameIds, (ids, from, to) =>
+      supabase.from("batting_results").select("*", { count: "exact" }).in("game_id", ids).order("id").range(from, to)
+    ),
+    fetchAllRowsByIds("打順", gameIds, (ids, from, to) =>
+      supabase.from("lineup_entries")
+        .select("player_id, player_name, game_id, batting_order, is_substitute, entered_inning, positions, is_helper, players(name)", { count: "exact" })
+        .in("game_id", ids)
+        .order("batting_order")
+        .order("entered_inning", { nullsFirst: true })
+        .order("id")
+        .range(from, to)
+    ),
+    fetchAllRowsByIds("投手成績", gameIds, (ids, from, to) =>
+      supabase.from("pitcher_results")
+        .select("*, players(name)", { count: "exact" })
+        .eq("is_helper", false)
+        .in("game_id", ids)
+        .order("id")
+        .range(from, to)
+    ),
     // 完投判定用に、助っ人も含めた試合ごとの登板投手数を数える
-    supabase.from("pitcher_results")
-      .select("game_id")
-      .in("game_id", gameIds),
+    fetchAllRowsByIds("登板投手数", gameIds, (ids, from, to) =>
+      supabase.from("pitcher_results").select("game_id", { count: "exact" }).in("game_id", ids).order("id").range(from, to)
+    ),
   ])
 
   // 試合ごとの登板投手数（助っ人を含む）。1人だけならその投手は完投
   const pitcherCountByGame = new Map<string, number>()
-  for (const row of allPitcherGameIdsResult.data ?? []) {
+  for (const row of allPitcherGameIds) {
     pitcherCountByGame.set(row.game_id, (pitcherCountByGame.get(row.game_id) ?? 0) + 1)
   }
 
   // イニングごとの成績を取得（存在する場合は集計値として使用）
-  const pitcherResultIds = (pitcherResultsResult.data ?? []).map((r: { id: string }) => r.id)
+  const pitcherResultIds = pitcherResults.map((r: { id: string }) => r.id)
   const inningStatsMap = new Map<string, { hits: number; runs: number; earned_runs: number; strikeouts: number; walks: number; hit_by_pitch: number; home_runs: number; batters_faced: number; outs_pitched: number }>()
-  if (pitcherResultIds.length > 0) {
-    const { data: inningRows } = await supabase
-      .from("pitcher_inning_stats")
-      .select("*")
-      .in("pitcher_result_id", pitcherResultIds)
-    if (inningRows) {
-      for (const row of inningRows) {
-        const prev = inningStatsMap.get(row.pitcher_result_id) ?? { hits: 0, runs: 0, earned_runs: 0, strikeouts: 0, walks: 0, hit_by_pitch: 0, home_runs: 0, batters_faced: 0, outs_pitched: 0 }
-        inningStatsMap.set(row.pitcher_result_id, {
-          hits: prev.hits + row.hits,
-          runs: prev.runs + row.runs,
-          earned_runs: prev.earned_runs + row.earned_runs,
-          strikeouts: prev.strikeouts + row.strikeouts,
-          walks: prev.walks + row.walks,
-          hit_by_pitch: prev.hit_by_pitch + row.hit_by_pitch,
-          home_runs: prev.home_runs + row.home_runs,
-          batters_faced: prev.batters_faced + row.batters_faced,
-          outs_pitched: prev.outs_pitched + (row.outs ?? 3),
-        })
-      }
-    }
+  const inningRows = await fetchAllRowsByIds("イニング別の投手成績", pitcherResultIds, (ids, from, to) =>
+    supabase.from("pitcher_inning_stats").select("*", { count: "exact" }).in("pitcher_result_id", ids).order("id").range(from, to)
+  )
+  for (const row of inningRows) {
+    const prev = inningStatsMap.get(row.pitcher_result_id) ?? { hits: 0, runs: 0, earned_runs: 0, strikeouts: 0, walks: 0, hit_by_pitch: 0, home_runs: 0, batters_faced: 0, outs_pitched: 0 }
+    inningStatsMap.set(row.pitcher_result_id, {
+      hits: prev.hits + row.hits,
+      runs: prev.runs + row.runs,
+      earned_runs: prev.earned_runs + row.earned_runs,
+      strikeouts: prev.strikeouts + row.strikeouts,
+      walks: prev.walks + row.walks,
+      hit_by_pitch: prev.hit_by_pitch + row.hit_by_pitch,
+      home_runs: prev.home_runs + row.home_runs,
+      batters_faced: prev.batters_faced + row.batters_faced,
+      outs_pitched: prev.outs_pitched + (row.outs ?? 3),
+    })
   }
 
   // 打順ごとにエントリーをまとめ、打席を担当するイニング範囲を求める。
@@ -140,7 +146,7 @@ export default async function StatsPage({ params, searchParams }: Props) {
     is_helper: boolean | null
     players: { name: string } | null
   }
-  const lineupRows = (lineupResult.data ?? []) as unknown as LineupRow[]
+  const lineupRows = rawLineupRows as unknown as LineupRow[]
 
   const rangesByOrder = new Map<string, ActiveRange<LineupRow>[]>()
   const entriesByOrder = new Map<string, LineupRow[]>()
@@ -178,7 +184,7 @@ export default async function StatsPage({ params, searchParams }: Props) {
     ensurePlayerData(entry).gameIds.add(entry.game_id)
   }
 
-  for (const result of battingResultsResult.data ?? []) {
+  for (const result of battingResults) {
     const ranges = rangesByOrder.get(`${result.game_id}-${result.batting_order}`)
     if (!ranges) continue
     const entry = resolveEntryForInning(ranges, result.inning)
@@ -216,7 +222,7 @@ export default async function StatsPage({ params, searchParams }: Props) {
     results: Array<{ outs_pitched: number; hits: number; runs: number; earned_runs: number; strikeouts: number; walks: number; hit_by_pitch: number; home_runs: number; batters_faced: number; pitcher_award: string | null; isCompleteGame: boolean; isShutout: boolean }>
   }>()
 
-  for (const result of pitcherResultsResult.data ?? []) {
+  for (const result of pitcherResults) {
     if (!result.player_id) continue
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const pitcherPlayerData = (result as any).players as { name: string } | null
