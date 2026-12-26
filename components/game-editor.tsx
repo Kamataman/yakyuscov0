@@ -558,6 +558,20 @@ export function GameEditor({ gameId, teamId, shareToken, isAdmin, onBack, player
     return `${window.location.origin}/share/${generatedShareToken}`
   }
 
+  // リンクだけだと何のURLか伝わらないため、LINEには説明文を添える
+  const getLineShareHref = () => {
+    const [, month, day] = gameDate.split("-").map(Number)
+    const gameLabel = [month && day ? `${month}/${day}` : "", opponent ? `vs ${opponent}` : ""].filter(Boolean).join(" ")
+    const text = `${gameLabel ? `【${gameLabel}】` : ""}試合結果をみんなで入力しよう！リンクを開くだけで参加できます。`
+    const url = getShareUrl()
+    // スマホの lineit/share は text を無視してURLだけを送ることがあるため、LINEアプリを直接開く。
+    // R/share はPC版LINEに対応していないため、PCでは lineit/share を使う。
+    if (/iPhone|iPad|Android/i.test(navigator.userAgent)) {
+      return `https://line.me/R/share?text=${encodeURIComponent(`${text}\n${url}`)}`
+    }
+    return `https://social-plugins.line.me/lineit/share?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}`
+  }
+
   const copyUrlToClipboard = async (token: string) => {
     if (typeof window === "undefined") return
     const url = `${window.location.origin}/share/${token}`
@@ -851,7 +865,7 @@ export function GameEditor({ gameId, teamId, shareToken, isAdmin, onBack, player
                   asChild
                 >
                   <a
-                    href={`https://social-plugins.line.me/lineit/share?url=${encodeURIComponent(getShareUrl())}`}
+                    href={getLineShareHref()}
                     target="_blank"
                     rel="noopener noreferrer"
                   >
