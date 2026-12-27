@@ -1,6 +1,8 @@
 export const APP_NAME = "やきゅスコ"
 export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://yakyusco.kamata.men"
 
+export const TEAM_NAME_MAX_LENGTH = 50
+
 // AI試合戦評（Issue #85）
 export const AI_REVIEW_MIN_BATTING_RESULTS = 15
 export const AI_REVIEW_MIN_PITCHER_RESULTS = 1

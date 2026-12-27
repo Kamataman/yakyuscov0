@@ -2,7 +2,9 @@
 
 import { createServiceClient } from "@/lib/supabase/service"
 import { getTeamIdError } from "@/lib/team-id"
-import { SITE_URL } from "@/lib/constants"
+import { SITE_URL, TEAM_NAME_MAX_LENGTH } from "@/lib/constants"
+import { getClientIpHash, hashWithSalt } from "@/lib/client-ip"
+import { checkAndRecordRegistrationRateLimit } from "@/lib/rate-limit"
 import { sendRegistrationConfirmEmail } from "@/lib/email"
 
 export interface RegisterTeamParams {
@@ -12,7 +14,14 @@ export interface RegisterTeamParams {
   password: string
 }
 
-export async function registerTeam(params: RegisterTeamParams): Promise<void> {
+/**
+ * 本番ではServer Actionが投げたエラーの文面が画面に届かないため、利用者に見せる文言は戻り値で返す
+ */
+export interface RegisterTeamResult {
+  error: string | null
+}
+
+export async function registerTeam(params: RegisterTeamParams): Promise<RegisterTeamResult> {
   const teamId = params.teamId.trim()
   const teamName = params.teamName.trim()
   const email = params.email.trim().toLowerCase()
@@ -20,16 +29,19 @@ export async function registerTeam(params: RegisterTeamParams): Promise<void> {
 
   const teamIdError = getTeamIdError(teamId)
   if (teamIdError) {
-    throw new Error(teamIdError)
+    return { error: teamIdError }
   }
   if (!teamName) {
-    throw new Error("チーム名を入力してください")
+    return { error: "チーム名を入力してください" }
+  }
+  if (teamName.length > TEAM_NAME_MAX_LENGTH) {
+    return { error: `チーム名は${TEAM_NAME_MAX_LENGTH}文字以内で入力してください` }
   }
   if (!email) {
-    throw new Error("メールアドレスを入力してください")
+    return { error: "メールアドレスを入力してください" }
   }
   if (password.length < 8) {
-    throw new Error("パスワードは8文字以上で入力してください")
+    return { error: "パスワードは8文字以上で入力してください" }
   }
 
   const db = createServiceClient()
@@ -41,7 +53,12 @@ export async function registerTeam(params: RegisterTeamParams): Promise<void> {
     .maybeSingle()
 
   if (existingTeam) {
-    throw new Error("このチームIDはすでに使用されています")
+    return { error: "このチームIDはすでに使用されています" }
+  }
+
+  const allowed = await checkAndRecordRegistrationRateLimit(hashWithSalt(email), await getClientIpHash())
+  if (!allowed) {
+    return { error: "送信回数の上限に達しました。しばらく時間をおいて再度お試しください" }
   }
 
   const { data, error } = await db.auth.admin.generateLink({
@@ -55,7 +72,7 @@ export async function registerTeam(params: RegisterTeamParams): Promise<void> {
 
   if (error) {
     if (error.message.includes("already been registered") || error.message.includes("already registered")) {
-      throw new Error("このメールアドレスはすでに登録されています")
+      return { error: "このメールアドレスはすでに登録されています" }
     }
     throw new Error(error.message || "登録に失敗しました")
   }
@@ -70,4 +87,6 @@ export async function registerTeam(params: RegisterTeamParams): Promise<void> {
     teamName,
     confirmUrl: `${SITE_URL}/auth/callback?token_hash=${hashedToken}&type=signup`,
   })
+
+  return { error: null }
 }

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Loader2, Eye, EyeOff } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
+import { TEAM_NAME_MAX_LENGTH } from "@/lib/constants";
 import { getTeamIdError } from "@/lib/team-id";
 import { registerTeam } from "./actions";
 
@@ -78,12 +79,16 @@ export default function RegisterForm({ termsText, privacyText }: Props) {
       }
 
       // ユーザー登録 + 本人確認メール送信
-      await registerTeam({
+      const result = await registerTeam({
         teamId: form.teamId,
         teamName: form.teamName,
         email: form.adminEmail,
         password: form.adminPassword,
       });
+      if (result.error) {
+        setError(result.error);
+        return;
+      }
 
       // 確認メール送信完了ページへ
       startNavigation(() => {
@@ -139,6 +144,7 @@ export default function RegisterForm({ termsText, privacyText }: Props) {
               <input
                 type="text"
                 value={form.teamName}
+                maxLength={TEAM_NAME_MAX_LENGTH}
                 onChange={(e) =>
                   setForm({ ...form, teamName: e.target.value })
                 }

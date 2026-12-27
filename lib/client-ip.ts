@@ -23,11 +23,16 @@ export async function getClientIp(): Promise<string> {
  * 握りつぶさず例外を投げる。
  */
 export function hashIp(ip: string): string {
+  return hashWithSalt(ip)
+}
+
+/** 値をソルト付きでハッシュ化する。ソルトが未設定なら例外を投げる。 */
+export function hashWithSalt(value: string): string {
   const salt = process.env.IP_HASH_SALT ?? process.env.CONTACT_IP_HASH_SALT
   if (!salt) {
     throw new Error("IP_HASH_SALT（または CONTACT_IP_HASH_SALT）が未設定です")
   }
-  return createHash("sha256").update(`${ip}:${salt}`).digest("hex")
+  return createHash("sha256").update(`${value}:${salt}`).digest("hex")
 }
 
 /**
