@@ -34,6 +34,15 @@ type SaveStatus = "idle" | "saving" | "saved" | "error"
 
 const POLLING_INTERVAL_MS = 15_000
 const LOAD_RETRY_INTERVAL_MS = 3_000
+const SAVE_RETRY_INTERVAL_MS = 5_000
+// サーバーエラーは内容が原因で直らないこともあるため、再送の回数を制限する（通信エラーは制限しない）
+const MAX_SERVER_ERROR_ATTEMPTS = 5
+
+interface SaveRequest {
+  url: string
+  method: "POST" | "DELETE"
+  body?: Record<string, unknown>
+}
 
 class ApiError extends Error {
   constructor(readonly status: number) {
@@ -51,9 +60,11 @@ export function GameEditor({ gameId, teamId, shareToken, isAdmin, onBack, player
   const saveTimeoutRef = useRef<NodeJS.Timeout | null>(null)
   // 保存待ちの変更。タイマーは共用するため、後の変更で先の変更が失われないようここに溜める
   const pendingInfoRef = useRef<Record<string, string | boolean | number | null>>({})
-  const pendingScoresRef = useRef<InningScore[] | null>(null)
-  // 実行中の保存。イニング数の変更とスコアの保存が前後しないよう、1件ずつ順番に行う
-  const saveQueueRef = useRef<Promise<void>>(Promise.resolve())
+  const pendingScoresRef = useRef<Map<number, InningScore>>(new Map())
+  // 未送信・送信中の保存。イニング数の変更とスコアの保存が前後しないよう、先頭から1件ずつ送る。
+  // 同じ箇所の変更は同じキーにし、最新の内容だけを残す
+  const saveQueueRef = useRef<Map<string, SaveRequest>>(new Map())
+  const isSavingRef = useRef(false)
 
   // 試合情報
   const [gameDate, setGameDate] = useState("")
@@ -127,7 +138,7 @@ export function GameEditor({ gameId, teamId, shareToken, isAdmin, onBack, player
   }, [saveStatus])
 
   // APIリクエストの共通ヘルパー
-  const apiRequest = useCallback(async (url: string, method: string, body?: Record<string, unknown>) => {
+  const apiRequest = useCallback(async ({ url, method, body }: SaveRequest) => {
     const requestBody = shareToken ? { ...body, shareToken } : body
     const response = await fetch(url, {
       method,
@@ -135,10 +146,57 @@ export function GameEditor({ gameId, teamId, shareToken, isAdmin, onBack, player
       body: JSON.stringify(requestBody),
     })
     if (!response.ok) {
-      throw new Error("API request failed")
+      throw new ApiError(response.status)
     }
-    return response.json()
   }, [shareToken])
+
+  // 溜まっている保存を順番に送る。失敗したら成功するまで再送し、その間は「保存中」のままにする
+  // （「保存中」の間はポーリングが止まるため、未保存の入力が画面から消えない）
+  const processSaveQueue = useCallback(async () => {
+    if (isSavingRef.current) return
+    isSavingRef.current = true
+    const queue = saveQueueRef.current
+    let hasError = false
+    let serverErrorCount = 0
+
+    while (queue.size > 0) {
+      const [key, request] = queue.entries().next().value!
+      try {
+        await apiRequest(request)
+      } catch (error) {
+        console.error("試合データの保存に失敗しました:", error)
+        const isServerError = error instanceof ApiError && error.status >= 500
+        if (isServerError) serverErrorCount++
+        const canRetry = !(error instanceof ApiError) || (isServerError && serverErrorCount < MAX_SERVER_ERROR_ATTEMPTS)
+        if (canRetry) {
+          await wait(SAVE_RETRY_INTERVAL_MS)
+          continue
+        }
+        hasError = true
+      }
+      serverErrorCount = 0
+      // 送信中に同じ箇所が変更されていたら、新しい内容を残す
+      if (queue.get(key) === request) queue.delete(key)
+    }
+
+    isSavingRef.current = false
+    setSaveStatus(hasError ? "error" : "saved")
+  }, [apiRequest])
+
+  const enqueueSave = useCallback((key: string, request: SaveRequest) => {
+    // 変更した順に送るため、同じキーがあっても末尾に入れ直す
+    saveQueueRef.current.delete(key)
+    saveQueueRef.current.set(key, request)
+    setSaveStatus("saving")
+    void processSaveQueue()
+  }, [processSaveQueue])
+
+  const enqueueResultDelete = (order: number, inning: number, atBatSequence: number) => {
+    enqueueSave(`batting-${order}-${inning}-${atBatSequence}`, {
+      url: `/api/games/${gameId}/batting-result?battingOrder=${order}&inning=${inning}&atBatSequence=${atBatSequence}${shareToken ? `&shareToken=${shareToken}` : ""}`,
+      method: "DELETE",
+    })
+  }
 
   // APIレスポンスを state に適用する（初回ロード・ポーリング共用）
   const applyGameData = useCallback((gameData: {
@@ -281,18 +339,22 @@ export function GameEditor({ gameId, teamId, shareToken, isAdmin, onBack, player
   useEffect(() => {
     if (isLoading) return
 
+    const isEditing = () =>
+      Date.now() - lastLocalEditTimeRef.current < 5000 ||
+      dialogOpenRef.current ||
+      playerDialogOpenRef.current ||
+      saveStatusRef.current === "saving"
+
     const id = setInterval(async () => {
-      if (
-        Date.now() - lastLocalEditTimeRef.current < 5000 ||
-        dialogOpenRef.current ||
-        playerDialogOpenRef.current ||
-        saveStatusRef.current === "saving"
-      ) return
+      if (isEditing()) return
 
       try {
         const res = await fetch(`/api/games/${gameId}`)
         if (!res.ok) return
-        applyGameData(await res.json())
+        const gameData = await res.json()
+        // 取得中に編集が始まっていたら、古い内容で上書きしない
+        if (isEditing()) return
+        applyGameData(gameData)
       } catch {
         // ポーリング失敗はサイレントに無視
       }
@@ -302,7 +364,7 @@ export function GameEditor({ gameId, teamId, shareToken, isAdmin, onBack, player
   }, [isLoading, gameId, applyGameData])
 
   // 打撃結果を都度保存
-  const handleResultSave = async (result: BattingResult) => {
+  const handleResultSave = (result: BattingResult) => {
     if (!selectedCell) return
 
     const key = `${selectedCell.battingOrder}-${selectedCell.inning}-${selectedCell.atBatSequence}`
@@ -312,23 +374,20 @@ export function GameEditor({ gameId, teamId, shareToken, isAdmin, onBack, player
     }))
     setDialogOpen(false)
 
-    // APIで保存
-    setSaveStatus("saving")
-    try {
-      await apiRequest(`/api/games/${gameId}/batting-result`, "POST", {
+    enqueueSave(`batting-${key}`, {
+      url: `/api/games/${gameId}/batting-result`,
+      method: "POST",
+      body: {
         battingOrder: selectedCell.battingOrder,
         inning: selectedCell.inning,
         atBatSequence: selectedCell.atBatSequence,
         result,
-      })
-      setSaveStatus("saved")
-    } catch {
-      setSaveStatus("error")
-    }
+      },
+    })
   }
 
   // 打撃結果を削除
-  const handleResultDelete = async () => {
+  const handleResultDelete = () => {
     if (!selectedCell) return
 
     const key = `${selectedCell.battingOrder}-${selectedCell.inning}-${selectedCell.atBatSequence}`
@@ -339,77 +398,58 @@ export function GameEditor({ gameId, teamId, shareToken, isAdmin, onBack, player
     })
     setDialogOpen(false)
 
-    // APIで削除
-    setSaveStatus("saving")
-    try {
-      await apiRequest(
-        `/api/games/${gameId}/batting-result?battingOrder=${selectedCell.battingOrder}&inning=${selectedCell.inning}&atBatSequence=${selectedCell.atBatSequence}${shareToken ? `&shareToken=${shareToken}` : ""}`,
-        "DELETE"
-      )
-      setSaveStatus("saved")
-    } catch {
-      setSaveStatus("error")
-    }
+    enqueueResultDelete(selectedCell.battingOrder, selectedCell.inning, selectedCell.atBatSequence)
   }
 
   // 溜まっている変更をまとめて保存
-  const flushPendingChanges = useCallback(async () => {
+  const flushPendingChanges = useCallback(() => {
     const info = pendingInfoRef.current
     const scores = pendingScoresRef.current
     pendingInfoRef.current = {}
-    pendingScoresRef.current = null
+    pendingScoresRef.current = new Map()
 
-    const saveInfo = async () => {
-      if (Object.keys(info).length === 0) return
-      await apiRequest(`/api/games/${gameId}/info`, "POST", info)
+    // イニング数を減らすと超過分のスコアが削除されるため、試合情報を先に保存する
+    if (Object.keys(info).length > 0) {
+      enqueueSave("info", {
+        url: `/api/games/${gameId}/info`,
+        method: "POST",
+        // 未保存の試合情報が残っていれば、その項目も合わせて送る
+        body: { ...saveQueueRef.current.get("info")?.body, ...info },
+      })
     }
-    const saveScores = async () => {
-      if (!scores) return
-      // すべてのイニングを保存（差分検出は複雑になるため）
-      for (let i = 0; i < scores.length; i++) {
-        await apiRequest(`/api/games/${gameId}/inning-score`, "POST", {
-          inning: i + 1,
-          ourScore: scores[i].our,
-          opponentScore: scores[i].opponent,
-        })
-      }
+    for (const [inning, score] of scores) {
+      enqueueSave(`score-${inning}`, {
+        url: `/api/games/${gameId}/inning-score`,
+        method: "POST",
+        body: { inning, ourScore: score.our, opponentScore: score.opponent },
+      })
     }
-
-    setSaveStatus("saving")
-    let hasError = false
-    // イニング数を減らすと超過分のスコアが削除されるため、試合情報を先に保存する。
-    // 片方が失敗しても、もう片方の変更は保存する
-    for (const save of [saveInfo, saveScores]) {
-      try {
-        await save()
-      } catch (error) {
-        console.error("試合データの保存に失敗しました:", error)
-        hasError = true
-      }
-    }
-    setSaveStatus(hasError ? "error" : "saved")
-  }, [apiRequest, gameId])
+  }, [enqueueSave, gameId])
 
   // 最後の変更から0.5秒後に保存する
   const scheduleSave = useCallback(() => {
     if (saveTimeoutRef.current) {
       clearTimeout(saveTimeoutRef.current)
     }
-    saveTimeoutRef.current = setTimeout(() => {
-      saveQueueRef.current = saveQueueRef.current.then(flushPendingChanges)
-    }, 500)
+    saveTimeoutRef.current = setTimeout(flushPendingChanges, 500)
   }, [flushPendingChanges])
 
   // イニングスコアを都度保存
   const handleScoresChange = useCallback((newScores: InningScore[]) => {
     setInningScores(newScores)
     lastLocalEditTimeRef.current = Date.now()
-    pendingScoresRef.current = newScores
+    // 他の人が入力した回を上書きしないよう、変更した回だけを保存する
+    newScores.forEach((score, index) => {
+      const current = inningScores[index]
+      if (score.our !== current?.our || score.opponent !== current?.opponent) {
+        pendingScoresRef.current.set(index + 1, score)
+      }
+    })
     scheduleSave()
-  }, [scheduleSave])
+  }, [inningScores, scheduleSave])
 
   // 打順を都度保存
-  const handleLineupSave = async (entries: LineupSlot["entries"]) => {
+  const handleLineupSave = (entries: LineupSlot["entries"]) => {
     if (selectedLineupOrder === null) return
     
     setLineupSlots((prev) => {
@@ -422,33 +462,22 @@ export function GameEditor({ gameId, teamId, shareToken, isAdmin, onBack, player
     })
     setPlayerDialogOpen(false)
 
-    // APIで保存
-    setSaveStatus("saving")
-    try {
-      await apiRequest(`/api/games/${gameId}/lineup`, "POST", {
-        battingOrder: selectedLineupOrder,
-        entries,
-      })
-      setSaveStatus("saved")
-    } catch {
-      setSaveStatus("error")
-    }
+    enqueueSave(`lineup-${selectedLineupOrder}`, {
+      url: `/api/games/${gameId}/lineup`,
+      method: "POST",
+      body: { battingOrder: selectedLineupOrder, entries },
+    })
   }
 
   // 投手成績を都度保存
-  const handlePitchersChange = async (newPitchers: PitcherResult[]) => {
+  const handlePitchersChange = (newPitchers: PitcherResult[]) => {
     setPitchers(newPitchers)
 
-    // APIで保存
-    setSaveStatus("saving")
-    try {
-      await apiRequest(`/api/games/${gameId}/pitchers`, "POST", {
-        pitchers: newPitchers,
-      })
-      setSaveStatus("saved")
-    } catch {
-      setSaveStatus("error")
-    }
+    enqueueSave("pitchers", {
+      url: `/api/games/${gameId}/pitchers`,
+      method: "POST",
+      body: { pitchers: newPitchers },
+    })
   }
 
   // 試合情報を都度保存
@@ -470,8 +499,10 @@ export function GameEditor({ gameId, teamId, shareToken, isAdmin, onBack, player
 
     pendingInfoRef.current[field] = value
     // イニング数を減らしたとき、対象外になった回のスコアを保存し直して復活させない
-    if (field === "totalInnings" && pendingScoresRef.current) {
-      pendingScoresRef.current = pendingScoresRef.current.slice(0, value as number)
+    if (field === "totalInnings") {
+      for (const inning of pendingScoresRef.current.keys()) {
+        if (inning > (value as number)) pendingScoresRef.current.delete(inning)
+      }
     }
     scheduleSave()
   }, [scheduleSave])
@@ -509,7 +540,7 @@ export function GameEditor({ gameId, teamId, shareToken, isAdmin, onBack, player
     }))
   }
 
-  const handleRemoveAtBat = async (inning: number) => {
+  const handleRemoveAtBat = (inning: number) => {
     const seq = atBatSequences[inning] ?? 1
     if (seq <= 1) return
 
@@ -534,21 +565,7 @@ export function GameEditor({ gameId, teamId, shareToken, isAdmin, onBack, player
     })
 
     // DB から削除
-    if (keysToDelete.length === 0) return
-    setSaveStatus("saving")
-    try {
-      await Promise.all(
-        keysToDelete.map(({ order }) =>
-          apiRequest(
-            `/api/games/${gameId}/batting-result?battingOrder=${order}&inning=${inning}&atBatSequence=${seq}${shareToken ? `&shareToken=${shareToken}` : ""}`,
-            "DELETE"
-          )
-        )
-      )
-      setSaveStatus("saved")
-    } catch {
-      setSaveStatus("error")
-    }
+    for (const { order } of keysToDelete) enqueueResultDelete(order, inning, seq)
   }
 
   // 共有URLを生成
@@ -774,7 +791,7 @@ export function GameEditor({ gameId, teamId, shareToken, isAdmin, onBack, player
               while (newScores.length < value) {
                 newScores.push({ our: 0, opponent: 0 })
               }
-              setInningScores(newScores)
+              handleScoresChange(newScores)
             } else if (value < inningScores.length) {
               // イニング数を減らす場合はスコア配列を縮小
               setInningScores(inningScores.slice(0, value))
