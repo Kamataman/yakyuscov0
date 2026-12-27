@@ -21,14 +21,14 @@ export async function GET(
   }
 
   // イニングスコアを取得
-  const { data: inningScores } = await supabase
+  const { data: inningScores, error: inningScoresError } = await supabase
     .from("inning_scores")
     .select("*")
     .eq("game_id", id)
     .order("inning")
 
   // 打順を取得（選手名をJOINで解決）
-  const { data: rawLineupEntries } = await supabase
+  const { data: rawLineupEntries, error: lineupError } = await supabase
     .from("lineup_entries")
     .select("*, players(name)")
     .eq("game_id", id)
@@ -43,17 +43,23 @@ export async function GET(
   }))
 
   // 打撃結果を取得
-  const { data: battingResults } = await supabase
+  const { data: battingResults, error: battingError } = await supabase
     .from("batting_results")
     .select("*")
     .eq("game_id", id)
 
   // 投手成績を取得（選手名をJOINで解決）
-  const { data: rawPitcherResults } = await supabase
+  const { data: rawPitcherResults, error: pitcherError } = await supabase
     .from("pitcher_results")
     .select("*, players(name)")
     .eq("game_id", id)
     .order("order_index")
+
+  // 一部だけ欠けた内容を返すと、編集画面で記録が無いものとして扱われるためエラーにする
+  const fetchError = inningScoresError ?? lineupError ?? battingError ?? pitcherError
+  if (fetchError) {
+    return NextResponse.json({ error: fetchError.message }, { status: 500 })
+  }
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const pitcherResults = (rawPitcherResults || []).map((result: any) => ({
@@ -66,11 +72,14 @@ export async function GET(
   const pitcherResultIds = pitcherResults.map((p: { id: string }) => p.id)
   let inningStatsMap: Record<string, unknown[]> = {}
   if (pitcherResultIds.length > 0) {
-    const { data: rawInningStats } = await supabase
+    const { data: rawInningStats, error: inningStatsError } = await supabase
       .from("pitcher_inning_stats")
       .select("*")
       .in("pitcher_result_id", pitcherResultIds)
       .order("inning")
+    if (inningStatsError) {
+      return NextResponse.json({ error: inningStatsError.message }, { status: 500 })
+    }
     if (rawInningStats) {
       for (const row of rawInningStats) {
         if (!inningStatsMap[row.pitcher_result_id]) {
