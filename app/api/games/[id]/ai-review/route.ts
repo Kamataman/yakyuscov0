@@ -82,7 +82,8 @@ export async function POST(
     supabase
       .from("pitcher_results")
       .select("id, player_name, innings_outs, is_mid_inning_exit, hits, runs, earned_runs, strikeouts, walks, hit_by_pitch, home_runs, pitcher_award")
-      .eq("game_id", gameId),
+      .eq("game_id", gameId)
+      .order("order_index"),
   ])
 
   const teamName = teamResult.data?.name ?? "自チーム"
