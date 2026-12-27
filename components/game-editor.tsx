@@ -19,7 +19,7 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog"
 import { detectGameInconsistencies } from "@/lib/game-validation"
-import type { BattingResult, CellPosition, LineupSlot, InningScore, Player, PitcherResult, HitResult, HitDirection, FieldPosition } from "@/lib/batting-types"
+import type { BattingResult, CellPosition, LineupSlot, InningScore, Player, PitcherResult, PitcherAward, PitcherInningStats, HitResult, HitDirection, FieldPosition } from "@/lib/batting-types"
 
 interface GameEditorProps {
   gameId: string
@@ -204,7 +204,7 @@ export function GameEditor({ gameId, teamId, shareToken, isAdmin, onBack, player
     inningScores?: { inning: number; our_score: number; opponent_score: number }[]
     lineupEntries?: { batting_order: number; player_id: string; player_name: string; positions?: string[]; is_substitute: boolean; entered_inning?: number; is_helper: boolean }[]
     battingResults?: { batting_order: number; inning: number; at_bat_sequence?: number; hit_result: string; direction: string; rbi_count: number; scored?: boolean; runner_first: boolean; runner_second: boolean; runner_third: boolean; stolen_second: boolean; stolen_third: boolean; stolen_home: boolean }[]
-    pitcherResults?: { player_id?: string; player_name: string; innings_outs: number; is_mid_inning_exit: boolean; hits: number; runs: number; earned_runs: number; strikeouts: number; walks: number; hit_by_pitch: number; home_runs: number; batters_faced?: number; pitch_count?: number; pitcher_award?: string | null; is_helper?: boolean; inningStats?: { inning: number; runs: number; hits: number; strikeouts: number; earnedRuns: number; walks: number; hitByPitch: number; homeRuns: number; battersFaced: number }[] }[]
+    pitcherResults?: { player_id?: string; player_name: string; innings_outs: number; is_mid_inning_exit: boolean; hits: number; runs: number; earned_runs: number; strikeouts: number; walks: number; hit_by_pitch: number; home_runs: number; batters_faced?: number; pitch_count?: number; pitcher_award?: PitcherAward | null; is_helper?: boolean; inningStats?: PitcherInningStats[] }[]
   }) => {
     if (gameData.game) {
       setGameDate(gameData.game.date || "")
