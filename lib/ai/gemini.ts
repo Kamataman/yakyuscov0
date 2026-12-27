@@ -5,6 +5,8 @@ import type { ReviewGenerator, ReviewResult } from "./provider"
 const RETRYABLE_STATUS = new Set([429, 500, 502, 503, 504])
 const MAX_ATTEMPTS = 3
 const BASE_RETRY_DELAY_MS = 700
+// 応答が返らないまま、Vercelの実行時間の上限（300秒）で強制終了されるのを防ぐ
+const REQUEST_TIMEOUT_MS = 20_000
 
 function getErrorStatus(err: unknown): number | null {
   if (typeof err === "object" && err !== null && "status" in err) {
@@ -14,7 +16,16 @@ function getErrorStatus(err: unknown): number | null {
   return null
 }
 
+function isTimeout(err: unknown): boolean {
+  return err instanceof Error && err.name === "AbortError"
+}
+
+function describeFailure(err: unknown): string {
+  return isTimeout(err) ? "時間切れ" : `status=${getErrorStatus(err) ?? "unknown"}`
+}
+
 function isRetryable(err: unknown): boolean {
+  if (isTimeout(err)) return true
   const status = getErrorStatus(err)
   return status !== null && RETRYABLE_STATUS.has(status)
 }
@@ -33,7 +44,7 @@ export class GeminiReviewGenerator implements ReviewGenerator {
 
   constructor(apiKey: string, modelId: string) {
     this.modelId = modelId
-    this.client = new GoogleGenAI({ apiKey })
+    this.client = new GoogleGenAI({ apiKey, httpOptions: { timeout: REQUEST_TIMEOUT_MS } })
   }
 
   async generate(system: string, user: string): Promise<ReviewResult> {
@@ -47,13 +58,13 @@ export class GeminiReviewGenerator implements ReviewGenerator {
         return result
       } catch (err) {
         lastError = err
-        console.warn(`Geminiの応答に${formatElapsed(startedAt)}秒かかりました (${attempt}回目, 失敗, status=${getErrorStatus(err) ?? "unknown"})`)
+        console.warn(`Geminiの応答に${formatElapsed(startedAt)}秒かかりました (${attempt}回目, 失敗, ${describeFailure(err)})`)
         if (!isRetryable(err) || attempt === MAX_ATTEMPTS) break
 
         // 指数バックオフ + ジッターで再試行する（同時リクエストの再衝突を避ける）
         const delay = BASE_RETRY_DELAY_MS * 2 ** (attempt - 1) + Math.random() * 300
         console.warn(
-          `Geminiが一時エラー(status=${getErrorStatus(err)})を返したため再試行します (${attempt}/${MAX_ATTEMPTS - 1})`
+          `Geminiの一時エラー(${describeFailure(err)})のため再試行します (${attempt}/${MAX_ATTEMPTS - 1})`
         )
         await sleep(delay)
       }
