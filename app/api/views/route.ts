@@ -7,7 +7,8 @@ import { incrementGameView, ViewTargetNotFoundError } from "@/lib/view-counts"
 const viewSchema = z.object({
   teamId: z.string().min(1),
   targetType: z.literal("game"),
-  targetId: z.string().uuid(),
+  // uuid() はデモチームの試合ID（1111...）を弾くため、形だけを見る guid() を使う
+  targetId: z.guid(),
 })
 
 // 閲覧数を加算する（ログイン不要）
