@@ -6,6 +6,7 @@ import { Loader2, KeyRound } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { createClient } from "@/lib/supabase/client"
+import { unwrapAction } from "@/lib/action-result"
 import { acceptInvite } from "./actions"
 
 interface Props {
@@ -42,7 +43,7 @@ export function InviteAcceptForm({ token, email, teamName, role }: Props) {
 
     setIsLoading(true)
     try {
-      const { teamId } = await acceptInvite(token, password)
+      const { teamId } = await unwrapAction(acceptInvite(token, password))
 
       const supabase = createClient()
       const { error: signInError } = await supabase.auth.signInWithPassword({ email, password })

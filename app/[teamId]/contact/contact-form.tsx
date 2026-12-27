@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react"
 import Script from "next/script"
 import { Loader2, CheckCircle2 } from "lucide-react"
 import { Checkbox } from "@/components/ui/checkbox"
+import { unwrapAction } from "@/lib/action-result"
 import { submitContactForm } from "./actions"
 
 interface TurnstileRenderOptions {
@@ -109,14 +110,14 @@ export default function ContactForm({ teamId, privacyText, siteKey }: Props) {
 
     setIsSubmitting(true)
     try {
-      await submitContactForm(teamId, {
+      await unwrapAction(submitContactForm(teamId, {
         name: form.name,
         email: form.email,
         message: form.message,
         agreedToPrivacy: form.agreedToPrivacy,
         turnstileToken,
         honeypot: form.honeypot,
-      })
+      }))
       setSubmitted(true)
     } catch (err) {
       setError(err instanceof Error ? err.message : "送信に失敗しました")

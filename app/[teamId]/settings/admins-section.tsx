@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation"
 import { PlusCircle, UserCog, Loader2, X, Trash2, Shield, ShieldCheck, Mail } from "lucide-react"
 import { inviteMember, removeMember } from "./admins-actions"
 import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog"
+import { unwrapAction } from "@/lib/action-result"
 
 export interface TeamMember {
   id: string
@@ -57,7 +58,7 @@ export function AdminsSection({
     setIsSaving(true)
     setSuccessMessage("")
     try {
-      const result = await inviteMember(teamId, newEmail.trim(), newRole)
+      const result = await unwrapAction(inviteMember(teamId, newEmail.trim(), newRole))
       if (result.status === "added") {
         setMembers((prev) => [...prev, { ...result.member, role: newRole }])
         setSuccessMessage(`${result.member.email ?? newEmail.trim()} を管理者に追加しました`)
@@ -86,7 +87,7 @@ export function AdminsSection({
     const target = deleteTarget
     setIsDeleting(true)
     try {
-      await removeMember(teamId, target.userId)
+      await unwrapAction(removeMember(teamId, target.userId))
       setMembers((prev) => prev.filter((m) => m.userId !== target.userId))
       setDeleteTarget(null)
     } catch (error) {

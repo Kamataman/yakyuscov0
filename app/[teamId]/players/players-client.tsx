@@ -8,6 +8,7 @@ import { addPlayer, updatePlayer, deletePlayer, type PlayerRecord } from "./acti
 import { PlayerFormDrawer, type PlayerFormValues } from "./player-form-drawer"
 import { PlayerStatsDrawer } from "./player-stats-drawer"
 import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog"
+import { unwrapAction } from "@/lib/action-result"
 
 interface PlayersClientProps {
   initialPlayers: PlayerRecord[]
@@ -67,20 +68,20 @@ export function PlayersClient({ initialPlayers, isAdmin, teamId }: PlayersClient
     setDrawerError(null)
     try {
       if (drawerMode === "add") {
-        const player = await addPlayer(teamId, values.name, values.number || null, {
+        const player = await unwrapAction(addPlayer(teamId, values.name, values.number || null, {
           position: values.position,
           throwBat: values.throwBat,
-        })
+        }))
         setPlayers((prev) => sortPlayersByNumber([...prev, player]))
       } else if (editingPlayer) {
-        const updated = await updatePlayer(
+        const updated = await unwrapAction(updatePlayer(
           teamId,
           editingPlayer.id,
           values.name,
           values.number || null,
           values.position,
           values.throwBat
-        )
+        ))
         setPlayers((prev) =>
           sortPlayersByNumber(prev.map((p) => (p.id === editingPlayer.id ? updated : p)))
         )
@@ -104,7 +105,7 @@ export function PlayersClient({ initialPlayers, isAdmin, teamId }: PlayersClient
     const id = deleteTargetId
     setIsDeleting(true)
     try {
-      await deletePlayer(teamId, id)
+      await unwrapAction(deletePlayer(teamId, id))
       setPlayers((prev) => prev.filter((p) => p.id !== id))
       setDeleteTargetId(null)
     } catch (error) {

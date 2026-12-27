@@ -6,6 +6,7 @@ import { Loader2, KeyRound } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { createClient } from "@/lib/supabase/client"
+import { unwrapAction } from "@/lib/action-result"
 import { resetPassword } from "./actions"
 
 interface Props {
@@ -39,7 +40,7 @@ export function ResetPasswordForm({ token }: Props) {
 
     setIsLoading(true)
     try {
-      const { email } = await resetPassword(token, password)
+      const { email } = await unwrapAction(resetPassword(token, password))
 
       const supabase = createClient()
       const { error: signInError } = await supabase.auth.signInWithPassword({ email, password })

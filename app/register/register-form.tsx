@@ -7,6 +7,7 @@ import { ArrowLeft, Loader2, Eye, EyeOff } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { TEAM_NAME_MAX_LENGTH } from "@/lib/constants";
 import { getTeamIdError } from "@/lib/team-id";
+import { unwrapAction } from "@/lib/action-result";
 import { registerTeam } from "./actions";
 
 type Props = {
@@ -79,16 +80,12 @@ export default function RegisterForm({ termsText, privacyText }: Props) {
       }
 
       // ユーザー登録 + 本人確認メール送信
-      const result = await registerTeam({
+      await unwrapAction(registerTeam({
         teamId: form.teamId,
         teamName: form.teamName,
         email: form.adminEmail,
         password: form.adminPassword,
-      });
-      if (result.error) {
-        setError(result.error);
-        return;
-      }
+      }));
 
       // 確認メール送信完了ページへ
       startNavigation(() => {

@@ -6,6 +6,7 @@ import { createServiceClient } from "@/lib/supabase/service"
 import { requireTeamAdmin } from "@/lib/auth"
 import { SITE_URL } from "@/lib/constants"
 import { sendAdminInviteEmail } from "@/lib/email"
+import { UserError, withActionResult } from "@/lib/server-action"
 
 const INVITE_EXPIRES_IN_MS = 7 * 24 * 60 * 60 * 1000
 const MAX_TEAM_ADMINS = 5
@@ -20,24 +21,24 @@ export type InviteMemberResult =
       invite: { id: string; email: string; createdAt: string; expiresAt: string }
     }
 
-export async function inviteMember(
+export const inviteMember = withActionResult(async (
   teamId: string,
   email: string,
   role: "owner" | "admin"
-): Promise<InviteMemberResult> {
+): Promise<InviteMemberResult> => {
   const session = await requireTeamAdmin(teamId)
-  if (!session) throw new Error("管理者権限が必要です")
+  if (!session) throw new UserError("管理者権限が必要です")
   if (role === "owner" && session.role !== "owner") {
-    throw new Error("オーナー権限の付与はオーナーのみ行えます")
+    throw new UserError("オーナー権限の付与はオーナーのみ行えます")
   }
 
   const trimmedEmail = email.trim().toLowerCase()
-  if (!trimmedEmail) throw new Error("メールアドレスを入力してください")
+  if (!trimmedEmail) throw new UserError("メールアドレスを入力してください")
 
   const db = createServiceClient()
 
   const { data: team } = await db.from("teams").select("name").eq("id", teamId).single()
-  if (!team) throw new Error("チームが見つかりません")
+  if (!team) throw new UserError("チームが見つかりません")
 
   const { count: memberCount } = await db
     .from("team_members")
@@ -52,7 +53,7 @@ export async function inviteMember(
     .gt("expires_at", new Date().toISOString())
 
   if ((memberCount ?? 0) + (pendingInviteCount ?? 0) >= MAX_TEAM_ADMINS) {
-    throw new Error(`管理者・オーナーは合計${MAX_TEAM_ADMINS}人までです`)
+    throw new UserError(`管理者・オーナーは合計${MAX_TEAM_ADMINS}人までです`)
   }
 
   const { data: existingProfile } = await db
@@ -74,7 +75,7 @@ export async function inviteMember(
 
     if (insertError || !inserted) {
       if (insertError?.code === "23505") {
-        throw new Error("このユーザーは既にこのチームの管理者です")
+        throw new UserError("このユーザーは既にこのチームの管理者です")
       }
       throw new Error(insertError?.message ?? "管理者の追加に失敗しました")
     }
@@ -134,11 +135,11 @@ export async function inviteMember(
       expiresAt,
     },
   }
-}
+})
 
-export async function removeMember(teamId: string, targetUserId: string) {
+export const removeMember = withActionResult(async (teamId: string, targetUserId: string) => {
   const session = await requireTeamAdmin(teamId)
-  if (!session) throw new Error("管理者権限が必要です")
+  if (!session) throw new UserError("管理者権限が必要です")
 
   const db = createServiceClient()
 
@@ -149,11 +150,11 @@ export async function removeMember(teamId: string, targetUserId: string) {
     .eq("user_id", targetUserId)
     .single()
 
-  if (!target) throw new Error("対象の管理者が見つかりません")
+  if (!target) throw new UserError("対象の管理者が見つかりません")
 
   if (target.role === "owner") {
     if (session.role !== "owner") {
-      throw new Error("オーナーを外すことはオーナーのみ行えます")
+      throw new UserError("オーナーを外すことはオーナーのみ行えます")
     }
 
     const { count } = await db
@@ -163,7 +164,7 @@ export async function removeMember(teamId: string, targetUserId: string) {
       .eq("role", "owner")
 
     if ((count ?? 0) <= 1) {
-      throw new Error("最後のオーナーは削除できません")
+      throw new UserError("最後のオーナーは削除できません")
     }
   }
 
@@ -176,4 +177,4 @@ export async function removeMember(teamId: string, targetUserId: string) {
   if (error) throw new Error(error.message)
 
   revalidatePath(`/${teamId}/settings`)
-}
+})
