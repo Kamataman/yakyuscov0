@@ -6,6 +6,10 @@ on:
     paths:
       - "supabase/migrations/**"
 
+env:
+  # 2系の最新を使う。3系以降は接続先の指定方法が変わるため、自動では上げない
+  SUPABASE_CLI: supabase@2
+
 jobs:
   dry-run:
     runs-on: ubuntu-latest
@@ -14,15 +18,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: supabase/setup-cli@v1
-        with:
-          version: latest
-
       - name: Link project
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
-        run: supabase link --project-ref "${{ secrets.SUPABASE_PROJECT_ID }}"
+        run: npx --yes "$SUPABASE_CLI" link --project-ref "${{ secrets.SUPABASE_PROJECT_ID }}"
 
       - name: Dry run migration push
         id: dryrun
@@ -31,7 +31,7 @@ jobs:
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
         run: |
           set +e
-          supabase db push --dry-run --yes > dryrun_output.txt 2>&1
+          npx --yes "$SUPABASE_CLI" db push --linked --dry-run --yes > dryrun_output.txt 2>&1
           echo "exit_code=$?" >> "$GITHUB_OUTPUT"
           cat dryrun_output.txt
 

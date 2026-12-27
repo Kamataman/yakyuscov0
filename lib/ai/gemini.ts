@@ -19,6 +19,10 @@ function isRetryable(err: unknown): boolean {
   return status !== null && RETRYABLE_STATUS.has(status)
 }
 
+function formatElapsed(startedAt: number): string {
+  return ((Date.now() - startedAt) / 1000).toFixed(1)
+}
+
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }
@@ -36,10 +40,14 @@ export class GeminiReviewGenerator implements ReviewGenerator {
     let lastError: unknown
 
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+      const startedAt = Date.now()
       try {
-        return await this.generateOnce(system, user)
+        const result = await this.generateOnce(system, user)
+        console.info(`Geminiの応答に${formatElapsed(startedAt)}秒かかりました (${attempt}回目, 成功, 思考トークン=${result.thoughtsTokenCount})`)
+        return result
       } catch (err) {
         lastError = err
+        console.warn(`Geminiの応答に${formatElapsed(startedAt)}秒かかりました (${attempt}回目, 失敗, status=${getErrorStatus(err) ?? "unknown"})`)
         if (!isRetryable(err) || attempt === MAX_ATTEMPTS) break
 
         // 指数バックオフ + ジッターで再試行する（同時リクエストの再衝突を避ける）
@@ -54,7 +62,7 @@ export class GeminiReviewGenerator implements ReviewGenerator {
     throw lastError
   }
 
-  private async generateOnce(system: string, user: string): Promise<ReviewResult> {
+  private async generateOnce(system: string, user: string): Promise<ReviewResult & { thoughtsTokenCount: number }> {
     const response = await this.client.models.generateContent({
       model: this.modelId,
       contents: user,
@@ -67,6 +75,10 @@ export class GeminiReviewGenerator implements ReviewGenerator {
     if (!text) {
       throw new Error("Geminiから空のレスポンスが返されました")
     }
-    return { text: text.trim(), resolvedModelId: response.modelVersion ?? this.modelId }
+    return {
+      text: text.trim(),
+      resolvedModelId: response.modelVersion ?? this.modelId,
+      thoughtsTokenCount: response.usageMetadata?.thoughtsTokenCount ?? 0,
+    }
   }
 }
