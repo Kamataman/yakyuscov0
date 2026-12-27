@@ -6,7 +6,7 @@ import { isGameContentThin } from "@/lib/ai/thin-check"
 import { buildReviewPrompt } from "@/lib/ai/prompt"
 import { resolveEffectivePitcherStats } from "@/lib/ai/pitcher-stats"
 import { calculateGameTotals } from "@/lib/game-score"
-import { AI_REVIEW_MAX_REGENERATE_COUNT } from "@/lib/constants"
+import { AI_REVIEW_GENERATING_TIMEOUT_MS, AI_REVIEW_MAX_REGENERATE_COUNT } from "@/lib/constants"
 
 interface GameRow {
   team_id: string
@@ -135,6 +135,33 @@ export async function POST(
     pitcherResults,
   })
 
+  // 途中で落ちて残った古い印を消す
+  const { error: expireError } = await supabase
+    .from("games")
+    .update({ ai_review_started_at: null })
+    .eq("id", gameId)
+    .lt("ai_review_started_at", new Date(Date.now() - AI_REVIEW_GENERATING_TIMEOUT_MS).toISOString())
+
+  if (expireError) {
+    return NextResponse.json({ error: expireError.message }, { status: 500 })
+  }
+
+  // 生成中でなければ、生成中の印を付ける。判定と更新を1回で行い、同時に押されても1つだけが進むようにする
+  const { data: claimed, error: claimError } = await supabase
+    .from("games")
+    .update({ ai_review_started_at: new Date().toISOString() })
+    .eq("id", gameId)
+    .eq("ai_review_count", game.ai_review_count)
+    .is("ai_review_started_at", null)
+    .select("id")
+
+  if (claimError) {
+    return NextResponse.json({ error: claimError.message }, { status: 500 })
+  }
+  if (claimed.length === 0) {
+    return NextResponse.json({ error: "戦評を生成中です" }, { status: 409 })
+  }
+
   let reviewText: string
   let resolvedModelId: string
   try {
@@ -147,13 +174,13 @@ export async function POST(
       `AI戦評の生成に失敗しました(status=${extractErrorStatus(err) ?? "unknown"}): ${extractErrorMessage(err)}`
     )
     // 生成開始後の失敗は、離脱していても次回訪問時に気づけるようDBに保存する
-    await supabase.from("games").update({ ai_review_error: EXTERNAL_ERROR_MESSAGE }).eq("id", gameId)
+    await supabase.from("games").update({ ai_review_error: EXTERNAL_ERROR_MESSAGE, ai_review_started_at: null }).eq("id", gameId)
     return NextResponse.json({ error: EXTERNAL_ERROR_MESSAGE }, { status: 503 })
   }
 
   if (reviewText.length < 60 || reviewText.length > 220) {
     console.error(`AI戦評の文字数が想定外です(${reviewText.length}字): ${reviewText}`)
-    await supabase.from("games").update({ ai_review_error: GENERATION_FAILED_MESSAGE }).eq("id", gameId)
+    await supabase.from("games").update({ ai_review_error: GENERATION_FAILED_MESSAGE, ai_review_started_at: null }).eq("id", gameId)
     return NextResponse.json({ error: GENERATION_FAILED_MESSAGE }, { status: 500 })
   }
 
@@ -168,6 +195,7 @@ export async function POST(
       ai_review_model: resolvedModelId,
       ai_review_count: newCount,
       ai_review_error: null,
+      ai_review_started_at: null,
     })
     .eq("id", gameId)
 

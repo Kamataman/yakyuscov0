@@ -9,6 +9,7 @@ import { fetchTeamSeoProfile, noindexMetadata } from "@/lib/seo"
 import { cn } from "@/lib/utils"
 import type { BattingResult, PitcherInningStats } from "@/lib/batting-types"
 import { getResultSummary, isHit, isOnBase } from "@/lib/batting-types"
+import { AI_REVIEW_GENERATING_TIMEOUT_MS } from "@/lib/constants"
 import { calculateGameTotals } from "@/lib/game-score"
 import { buildActiveRanges } from "@/lib/lineup-assignment"
 import { isGameContentThin } from "@/lib/ai/thin-check"
@@ -134,6 +135,10 @@ export default async function GameDetailPage({ params }: Props) {
     inningsPlayed: inningScores.length,
     lineupEntries: lineupEntries.length,
   })
+
+  const isGeneratingAiReview =
+    !!game.ai_review_started_at &&
+    Date.now() - new Date(game.ai_review_started_at).getTime() < AI_REVIEW_GENERATING_TIMEOUT_MS
 
   const isFirstBatting = game.is_first_batting ?? true
   const totalInnings = game.total_innings || 9
@@ -271,6 +276,7 @@ export default async function GameDetailPage({ params }: Props) {
           aiReview={game.ai_review}
           aiReviewError={game.ai_review_error}
           regenerateCount={game.ai_review_count ?? 0}
+          isGenerating={isGeneratingAiReview}
           canGenerate={canGenerateAiReview}
           aiFeatureEnabled={!!process.env.AI_API_KEY}
         />
