@@ -33,6 +33,15 @@ interface GameEditorProps {
 type SaveStatus = "idle" | "saving" | "saved" | "error"
 
 const POLLING_INTERVAL_MS = 15_000
+const LOAD_RETRY_INTERVAL_MS = 3_000
+
+class ApiError extends Error {
+  constructor(readonly status: number) {
+    super(`APIリクエストに失敗しました (status: ${status})`)
+  }
+}
+
+const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
 
 export function GameEditor({ gameId, teamId, shareToken, isAdmin, onBack, players: initialPlayers }: GameEditorProps) {
   const router = useRouter()
@@ -242,20 +251,30 @@ export function GameEditor({ gameId, teamId, shareToken, isAdmin, onBack, player
 
   // データを読み込み
   useEffect(() => {
-    fetch(`/api/games/${gameId}`)
-      .then(res => res.json())
-      .then((gameData) => {
-        applyGameData(gameData)
-        if (gameData.game) {
+    let cancelled = false
+
+    // 読み込めないまま編集画面を出すと、空の内容で上書きされるおそれがあるため、成功するまで再試行する
+    const load = async () => {
+      while (!cancelled) {
+        try {
+          const res = await fetch(`/api/games/${gameId}`)
+          if (!res.ok) throw new ApiError(res.status)
+          const gameData = await res.json()
+          if (cancelled) return
+          applyGameData(gameData)
           setHasX(gameData.game.last_inning_x ?? false)
           setXScore(gameData.game.last_inning_x_score ?? null)
+          setIsLoading(false)
+          return
+        } catch (error) {
+          console.error("試合データの読み込みに失敗しました:", error)
+          await wait(LOAD_RETRY_INTERVAL_MS)
         }
-        setIsLoading(false)
-      })
-      .catch((err) => {
-        console.error(err)
-        setIsLoading(false)
-      })
+      }
+    }
+    void load()
+
+    return () => { cancelled = true }
   }, [gameId, applyGameData])
 
   // 定期的に最新データを取得して反映（複数人同時編集対応）
