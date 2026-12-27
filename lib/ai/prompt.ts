@@ -51,6 +51,7 @@ export interface ReviewPromptInput {
   inningScores: InningScoreRow[]
   lineupEntries: LineupEntryRow[]
   battingResults: BattingResultRow[]
+  // 登板順に並べて渡す
   pitcherResults: PitcherResultRow[]
 }
 
@@ -111,10 +112,10 @@ function buildBattingText(input: ReviewPromptInput): string {
 
 function buildPitchingText(input: ReviewPromptInput): string {
   return input.pitcherResults
-    .map((p) => {
+    .map((p, index) => {
       const award = p.pitcher_award ? `（${PITCHER_AWARD_LABEL[p.pitcher_award] ?? p.pitcher_award}）` : ""
       return (
-        `${p.player_name}${award}: ${formatInningsPitched(p.innings_outs, p.is_mid_inning_exit)} ` +
+        `${index + 1}番手 ${p.player_name}${award}: ${formatInningsPitched(p.innings_outs, p.is_mid_inning_exit)} ` +
         `被安打${p.hits} 失点${p.runs} 自責点${p.earned_runs} 奪三振${p.strikeouts} ` +
         `与四球${p.walks} 与死球${p.hit_by_pitch} 被本塁打${p.home_runs}`
       )
@@ -130,6 +131,7 @@ export function buildReviewPrompt(input: ReviewPromptInput): { system: string; u
     "- 130字程度、1段落で書く",
     "- 与えられたデータに書かれていない事実は一切書かない（選手の心情や背景など推測を含めない）",
     "- 投手成績の失点・自責点・被安打の数値と矛盾する記述は絶対にしない。1人でも失点した投手がいる場合、「無失点」「完封」「パーフェクト」とは書かない。1本でも被安打がある場合、「無安打」「ノーヒット」とは書かない",
+    "- 投手の登板順は投手成績の「1番手」「2番手」のとおりに書く。1番手が先発である",
     "- 選手名はデータ内の表記をそのまま使う",
     "- 試合の分かれ目になった場面と、目立った選手の活躍に触れる",
     "- 出力は戦評の本文のみとする。文字数の注釈、見出し、前置き、括弧書きの補足など本文以外は一切付け加えない",
@@ -146,7 +148,7 @@ export function buildReviewPrompt(input: ReviewPromptInput): { system: string; u
     "【打撃成績（打席結果）】",
     buildBattingText(input),
     "",
-    "【投手成績】",
+    "【投手成績（登板順）】",
     buildPitchingText(input),
   ]
     .filter((line) => line !== null)
