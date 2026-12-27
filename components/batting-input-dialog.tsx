@@ -322,36 +322,33 @@ export function BattingInputDialog({
               {/* ベース - 二塁 */}
               <rect
                 x="188" y="88" width="24" height="24"
-                transform="rotate(45 200 100)"
                 fill={runners.second ? "rgb(251 191 36)" : "white"}
                 stroke={runners.second ? "rgb(245 158 11)" : "rgb(148 163 184)"}
                 strokeWidth="3"
                 filter="url(#shadow)"
-                className="cursor-pointer transition-all duration-200 hover:scale-110"
+                className="origin-center rotate-45 cursor-pointer transition-all duration-200 [transform-box:fill-box] hover:scale-110"
                 onClick={() => toggleRunner("second")}
               />
 
               {/* ベース - 三塁 */}
               <rect
                 x="88" y="188" width="24" height="24"
-                transform="rotate(45 100 200)"
                 fill={runners.third ? "rgb(251 191 36)" : "white"}
                 stroke={runners.third ? "rgb(245 158 11)" : "rgb(148 163 184)"}
                 strokeWidth="3"
                 filter="url(#shadow)"
-                className="cursor-pointer transition-all duration-200 hover:scale-110"
+                className="origin-center rotate-45 cursor-pointer transition-all duration-200 [transform-box:fill-box] hover:scale-110"
                 onClick={() => toggleRunner("third")}
               />
 
               {/* ベース - 一塁 */}
               <rect
                 x="288" y="188" width="24" height="24"
-                transform="rotate(45 300 200)"
                 fill={runners.first ? "rgb(251 191 36)" : "white"}
                 stroke={runners.first ? "rgb(245 158 11)" : "rgb(148 163 184)"}
                 strokeWidth="3"
                 filter="url(#shadow)"
-                className="cursor-pointer transition-all duration-200 hover:scale-110"
+                className="origin-center rotate-45 cursor-pointer transition-all duration-200 [transform-box:fill-box] hover:scale-110"
                 onClick={() => toggleRunner("first")}
               />
 
