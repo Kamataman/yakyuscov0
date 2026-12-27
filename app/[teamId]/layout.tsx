@@ -12,11 +12,14 @@ export default async function TeamLayout({ children, params }: Props) {
   const { teamId } = await params
   const supabase = createServiceClient()
 
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("teams")
     .select("id, name")
     .eq("id", teamId)
-    .single()
+    .maybeSingle()
+
+  // 障害で取得できないときに「チームが見つかりません」と表示しない
+  if (error) throw new Error(`チームの取得に失敗しました: ${error.message}`)
 
   if (!data) {
     notFound()
