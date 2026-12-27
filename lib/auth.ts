@@ -40,7 +40,7 @@ export async function getShareTokenSession(
 
   return {
     gameId: data.game_id,
-    teamId: (data.games as { team_id: string }).team_id,
+    teamId: (data.games as unknown as { team_id: string }).team_id,
     isAdmin: false,
   };
 }
