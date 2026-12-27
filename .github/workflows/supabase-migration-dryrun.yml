@@ -16,7 +16,8 @@ jobs:
 
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          # 3系では db push の接続先の既定がローカルに変わったため固定する（package.json と揃える）
+          version: 2.122.1
 
       - name: Link project
         env:
