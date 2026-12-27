@@ -3,23 +3,24 @@
 import { createClient } from "@/lib/supabase/server"
 import { createServiceClient } from "@/lib/supabase/service"
 import { getTeamIdError } from "@/lib/team-id"
+import { UserError, withActionResult } from "@/lib/server-action"
 
-export async function createTeam(teamId: string, teamName: string): Promise<string> {
+export const createTeam = withActionResult(async (teamId: string, teamName: string): Promise<string> => {
   const supabase = await createClient()
   const {
     data: { user },
   } = await supabase.auth.getUser()
 
   if (!user) {
-    throw new Error("ログインが必要です")
+    throw new UserError("ログインが必要です")
   }
 
   const teamIdError = getTeamIdError(teamId)
   if (teamIdError) {
-    throw new Error(teamIdError)
+    throw new UserError(teamIdError)
   }
   if (!teamName.trim()) {
-    throw new Error("チーム名を入力してください")
+    throw new UserError("チーム名を入力してください")
   }
 
   const db = createServiceClient()
@@ -31,7 +32,7 @@ export async function createTeam(teamId: string, teamName: string): Promise<stri
     .maybeSingle()
 
   if (existingTeam) {
-    throw new Error("このチームIDはすでに使用されています")
+    throw new UserError("このチームIDはすでに使用されています")
   }
 
   const { error: teamInsertError } = await db.from("teams").insert({
@@ -57,4 +58,4 @@ export async function createTeam(teamId: string, teamName: string): Promise<stri
   }
 
   return teamId
-}
+})

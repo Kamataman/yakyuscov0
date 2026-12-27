@@ -14,18 +14,19 @@ import {
   extensionForTeamImageMime,
   formatMegabytes,
 } from "@/lib/team-images"
+import { UserError, withActionResult } from "@/lib/server-action"
 
 /** チーム名・紹介文を更新する */
-export async function updateTeamProfile(
+export const updateTeamProfile = withActionResult(async (
   teamId: string,
   name: string,
   description: string
-): Promise<void> {
+): Promise<void> => {
   const session = await requireTeamAdmin(teamId)
-  if (!session) throw new Error("管理者権限が必要です")
+  if (!session) throw new UserError("管理者権限が必要です")
 
   const trimmedName = name.trim()
-  if (!trimmedName) throw new Error("チーム名を入力してください")
+  if (!trimmedName) throw new UserError("チーム名を入力してください")
 
   const supabase = createServiceClient()
   const { error } = await supabase
@@ -39,7 +40,7 @@ export async function updateTeamProfile(
 
   revalidatePath(`/${teamId}`)
   revalidatePath(`/${teamId}/settings`)
-}
+})
 
 /** チームプロフィール詳細項目（活動地域・活動曜日など） */
 export interface TeamProfileDetailFields {
@@ -68,26 +69,26 @@ const SHORT_FIELD_LABELS: Record<
 }
 
 /** チームプロフィール詳細項目（活動地域・活動曜日など）を更新する */
-export async function updateTeamProfileDetails(
+export const updateTeamProfileDetails = withActionResult(async (
   teamId: string,
   fields: TeamProfileDetailFields
-): Promise<void> {
+): Promise<void> => {
   const session = await requireTeamAdmin(teamId)
-  if (!session) throw new Error("管理者権限が必要です")
+  if (!session) throw new UserError("管理者権限が必要です")
 
   const trimmedShortFields: Record<string, string | null> = {}
 
   for (const key of Object.keys(SHORT_FIELD_LABELS) as (keyof typeof SHORT_FIELD_LABELS)[]) {
     const value = fields[key].trim()
     if (value.length > SHORT_FIELD_MAX_LENGTH) {
-      throw new Error(`${SHORT_FIELD_LABELS[key]}は${SHORT_FIELD_MAX_LENGTH}文字以内で入力してください`)
+      throw new UserError(`${SHORT_FIELD_LABELS[key]}は${SHORT_FIELD_MAX_LENGTH}文字以内で入力してください`)
     }
     trimmedShortFields[key] = value || null
   }
 
   const notes = fields.notes.trim()
   if (notes.length > NOTES_MAX_LENGTH) {
-    throw new Error(`その他は${NOTES_MAX_LENGTH}文字以内で入力してください`)
+    throw new UserError(`その他は${NOTES_MAX_LENGTH}文字以内で入力してください`)
   }
 
   const supabase = createServiceClient()
@@ -110,22 +111,22 @@ export async function updateTeamProfileDetails(
 
   revalidatePath(`/${teamId}`)
   revalidatePath(`/${teamId}/settings`)
-}
+})
 
 /** 規定打席・規定投球回の係数を更新する */
-export async function updateQualificationCoefficients(
+export const updateQualificationCoefficients = withActionResult(async (
   teamId: string,
   paCoefficient: number,
   ipCoefficient: number
-): Promise<void> {
+): Promise<void> => {
   const session = await requireTeamAdmin(teamId)
-  if (!session) throw new Error("管理者権限が必要です")
+  if (!session) throw new UserError("管理者権限が必要です")
 
   if (!Number.isFinite(paCoefficient) || paCoefficient <= 0 || paCoefficient > 99.99) {
-    throw new Error("規定打席の係数の値が不正です")
+    throw new UserError("規定打席の係数の値が不正です")
   }
   if (!Number.isFinite(ipCoefficient) || ipCoefficient <= 0 || ipCoefficient > 99.99) {
-    throw new Error("規定投球回の係数の値が不正です")
+    throw new UserError("規定投球回の係数の値が不正です")
   }
 
   const supabase = createServiceClient()
@@ -143,7 +144,7 @@ export async function updateQualificationCoefficients(
 
   revalidatePath(`/${teamId}/settings`)
   revalidatePath(`/${teamId}/stats`)
-}
+})
 
 const KINDS: TeamImageKind[] = ["header", "photo"]
 
@@ -151,7 +152,7 @@ function parseKind(value: FormDataEntryValue | null): TeamImageKind {
   if (typeof value === "string" && (KINDS as string[]).includes(value)) {
     return value as TeamImageKind
   }
-  throw new Error("画像の種別が不正です")
+  throw new UserError("画像の種別が不正です")
 }
 
 function parseOptionalInt(value: FormDataEntryValue | null): number | null {
@@ -202,22 +203,22 @@ async function trimTeamImages(teamId: string, kind: TeamImageKind): Promise<void
  * 画像を1枚アップロードする。
  * クライアント側で縮小・再エンコードされたファイルを受け取る前提。
  */
-export async function uploadTeamImage(
+export const uploadTeamImage = withActionResult(async (
   teamId: string,
   formData: FormData
-): Promise<TeamImage[]> {
+): Promise<TeamImage[]> => {
   const session = await requireTeamAdmin(teamId)
-  if (!session) throw new Error("管理者権限が必要です")
+  if (!session) throw new UserError("管理者権限が必要です")
 
   const kind = parseKind(formData.get("kind"))
   const file = formData.get("file")
 
   if (!(file instanceof File) || file.size === 0) {
-    throw new Error("画像ファイルが選択されていません")
+    throw new UserError("画像ファイルが選択されていません")
   }
 
   if (file.size > TEAM_IMAGE_MAX_STORED_BYTES) {
-    throw new Error(
+    throw new UserError(
       `画像サイズが大きすぎます（${formatMegabytes(TEAM_IMAGE_MAX_STORED_BYTES)}以下にしてください）`
     )
   }
@@ -226,7 +227,7 @@ export async function uploadTeamImage(
   const bytes = new Uint8Array(await file.arrayBuffer())
   const mimeType = detectTeamImageMime(bytes)
   if (!mimeType) {
-    throw new Error("JPEG・PNG・WebP形式の画像のみアップロードできます")
+    throw new UserError("JPEG・PNG・WebP形式の画像のみアップロードできます")
   }
 
   // ファイル名はユーザー入力を使わず、UUID + 検証済みMIMEの拡張子で決定する
@@ -269,12 +270,12 @@ export async function uploadTeamImage(
   revalidatePath(`/${teamId}/settings`)
 
   return fetchTeamImages(teamId, kind)
-}
+})
 
 /** 指定した画像を削除する（DB行→Storageオブジェクトの順） */
-export async function deleteTeamImage(teamId: string, imageId: string): Promise<void> {
+export const deleteTeamImage = withActionResult(async (teamId: string, imageId: string): Promise<void> => {
   const session = await requireTeamAdmin(teamId)
-  if (!session) throw new Error("管理者権限が必要です")
+  if (!session) throw new UserError("管理者権限が必要です")
 
   const supabase = createServiceClient()
   const { data, error } = await supabase
@@ -289,7 +290,7 @@ export async function deleteTeamImage(teamId: string, imageId: string): Promise<
     throw new Error(`画像の削除に失敗しました: ${error.message}`)
   }
   if (!data) {
-    throw new Error("対象の画像が見つかりません")
+    throw new UserError("対象の画像が見つかりません")
   }
 
   const { error: removeObjectError } = await supabase.storage
@@ -304,19 +305,19 @@ export async function deleteTeamImage(teamId: string, imageId: string): Promise<
 
   revalidatePath(`/${teamId}`)
   revalidatePath(`/${teamId}/settings`)
-}
+})
 
 /** ヘッダー画像の縦方向の表示位置（object-position）を更新する */
-export async function updateHeaderImagePosition(
+export const updateHeaderImagePosition = withActionResult(async (
   teamId: string,
   imageId: string,
   positionY: number
-): Promise<void> {
+): Promise<void> => {
   const session = await requireTeamAdmin(teamId)
-  if (!session) throw new Error("管理者権限が必要です")
+  if (!session) throw new UserError("管理者権限が必要です")
 
   if (!Number.isInteger(positionY) || positionY < 0 || positionY > 100) {
-    throw new Error("表示位置の値が不正です")
+    throw new UserError("表示位置の値が不正です")
   }
 
   const supabase = createServiceClient()
@@ -333,9 +334,9 @@ export async function updateHeaderImagePosition(
     throw new Error(`表示位置の保存に失敗しました: ${error.message}`)
   }
   if (!data) {
-    throw new Error("対象のヘッダー画像が見つかりません")
+    throw new UserError("対象のヘッダー画像が見つかりません")
   }
 
   revalidatePath(`/${teamId}`)
   revalidatePath(`/${teamId}/settings`)
-}
+})

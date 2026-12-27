@@ -3,6 +3,7 @@
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { Loader2 } from "lucide-react"
+import { unwrapAction } from "@/lib/action-result"
 import { updateQualificationCoefficients } from "./actions"
 
 interface Props {
@@ -40,7 +41,7 @@ export function QualificationSection({ teamId, initialPaCoefficient, initialIpCo
 
     setIsSaving(true)
     try {
-      await updateQualificationCoefficients(teamId, parsedPa, parsedIp)
+      await unwrapAction(updateQualificationCoefficients(teamId, parsedPa, parsedIp))
       setMessage("規定打席・規定投球回の係数を保存しました")
       router.refresh()
     } catch (saveError) {

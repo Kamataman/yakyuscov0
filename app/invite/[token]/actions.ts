@@ -1,10 +1,11 @@
 "use server"
 
 import { createServiceClient } from "@/lib/supabase/service"
+import { UserError, withActionResult } from "@/lib/server-action"
 
-export async function acceptInvite(token: string, password: string) {
+export const acceptInvite = withActionResult(async (token: string, password: string) => {
   if (password.length < 8) {
-    throw new Error("パスワードは8文字以上で入力してください")
+    throw new UserError("パスワードは8文字以上で入力してください")
   }
 
   const db = createServiceClient()
@@ -15,10 +16,10 @@ export async function acceptInvite(token: string, password: string) {
     .eq("token", token)
     .maybeSingle()
 
-  if (!invite) throw new Error("招待リンクが見つかりませんでした")
-  if (invite.accepted_at) throw new Error("このリンクは既に使用されています")
+  if (!invite) throw new UserError("招待リンクが見つかりませんでした")
+  if (invite.accepted_at) throw new UserError("このリンクは既に使用されています")
   if (new Date(invite.expires_at) < new Date()) {
-    throw new Error("このリンクの有効期限が切れています")
+    throw new UserError("このリンクの有効期限が切れています")
   }
 
   const { data: existingProfile } = await db
@@ -58,4 +59,4 @@ export async function acceptInvite(token: string, password: string) {
   await db.from("team_invites").update({ accepted_at: new Date().toISOString() }).eq("id", invite.id)
 
   return { teamId: invite.team_id, email: invite.email }
-}
+})

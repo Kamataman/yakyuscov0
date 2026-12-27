@@ -21,6 +21,7 @@ import { Input } from "@/components/ui/input"
 import type { Player } from "@/lib/batting-types"
 import { sortPlayersByNumber } from "@/lib/sort-utils"
 import { addPlayer } from "@/app/[teamId]/players/actions"
+import { unwrapAction } from "@/lib/action-result"
 
 interface PlayerComboboxProps {
   players: Player[]
@@ -66,7 +67,7 @@ export function PlayerCombobox({
     setIsSubmitting(true)
     setError(null)
     try {
-      const data = await addPlayer(teamId, newName.trim(), newNumber.trim() || null, { shareToken })
+      const data = await unwrapAction(addPlayer(teamId, newName.trim(), newNumber.trim() || null, { shareToken }))
       const player: Player = { id: data.id, name: data.name, number: data.number }
       onPlayerAdded?.(player)
       onChange(player)

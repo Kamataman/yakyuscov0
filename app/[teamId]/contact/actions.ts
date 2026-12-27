@@ -6,6 +6,7 @@ import { sendContactEmail } from "@/lib/email"
 import { verifyTurnstileToken } from "@/lib/turnstile"
 import { checkAndRecordContactRateLimit } from "@/lib/rate-limit"
 import { getClientIp, hashIp } from "@/lib/client-ip"
+import { UserError, withActionResult } from "@/lib/server-action"
 
 const contactSchema = z.object({
   name: z.string().trim().max(50, "お名前は50文字以内で入力してください"),
@@ -32,7 +33,7 @@ export interface ContactFormInput {
   honeypot: string
 }
 
-export async function submitContactForm(teamId: string, input: ContactFormInput): Promise<void> {
+export const submitContactForm = withActionResult(async (teamId: string, input: ContactFormInput): Promise<void> => {
   // ハニーポット欄に入力があるbotには、成功したように見せかけて何もしない
   if (input.honeypot.trim() !== "") {
     return
@@ -40,7 +41,7 @@ export async function submitContactForm(teamId: string, input: ContactFormInput)
 
   const parsed = contactSchema.safeParse(input)
   if (!parsed.success) {
-    throw new Error(parsed.error.issues[0]?.message ?? "入力内容を確認してください")
+    throw new UserError(parsed.error.issues[0]?.message ?? "入力内容を確認してください")
   }
   const { name, email, message, turnstileToken } = parsed.data
 
@@ -48,20 +49,20 @@ export async function submitContactForm(teamId: string, input: ContactFormInput)
 
   const turnstileOk = await verifyTurnstileToken(turnstileToken, ip)
   if (!turnstileOk) {
-    throw new Error("認証に失敗しました。もう一度お試しください")
+    throw new UserError("認証に失敗しました。もう一度お試しください")
   }
 
   const ipHash = hashIp(ip)
   const allowed = await checkAndRecordContactRateLimit(teamId, ipHash)
   if (!allowed) {
-    throw new Error("送信回数の上限に達しました。しばらく時間をおいて再度お試しください")
+    throw new UserError("送信回数の上限に達しました。しばらく時間をおいて再度お試しください")
   }
 
   const db = createServiceClient()
 
   const { data: team } = await db.from("teams").select("name").eq("id", teamId).single()
   if (!team) {
-    throw new Error("チームが見つかりません")
+    throw new UserError("チームが見つかりません")
   }
 
   const { data: owners } = await db
@@ -72,7 +73,7 @@ export async function submitContactForm(teamId: string, input: ContactFormInput)
 
   const ownerUserIds = (owners ?? []).map((m) => m.user_id)
   if (ownerUserIds.length === 0) {
-    throw new Error("このチームは現在問い合わせを受け付けていません")
+    throw new UserError("このチームは現在問い合わせを受け付けていません")
   }
 
   const { data: profiles } = await db.from("profiles").select("email").in("id", ownerUserIds)
@@ -81,7 +82,7 @@ export async function submitContactForm(teamId: string, input: ContactFormInput)
     .filter((email): email is string => !!email)
 
   if (ownerEmails.length === 0) {
-    throw new Error("このチームは現在問い合わせを受け付けていません")
+    throw new UserError("このチームは現在問い合わせを受け付けていません")
   }
 
   try {
@@ -98,6 +99,6 @@ export async function submitContactForm(teamId: string, input: ContactFormInput)
     )
   } catch (error) {
     console.error("問い合わせメールの送信に失敗しました", error)
-    throw new Error("送信に失敗しました。時間をおいて再度お試しください")
+    throw new UserError("送信に失敗しました。時間をおいて再度お試しください")
   }
-}
+})

@@ -7,6 +7,7 @@ import { ImageIcon, Loader2, Trash2, Upload } from "lucide-react"
 import { Slider } from "@/components/ui/slider"
 import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog"
 import { compressTeamImage } from "@/lib/image-compression"
+import { unwrapAction } from "@/lib/action-result"
 import {
   TEAM_IMAGE_ALLOWED_MIME_TYPES,
   TEAM_IMAGE_LIMITS,
@@ -103,7 +104,7 @@ export function SettingsClient({
         formData.append("width", String(compressed.width))
         formData.append("height", String(compressed.height))
 
-        latest = await uploadTeamImage(teamId, formData)
+        latest = await unwrapAction(uploadTeamImage(teamId, formData))
         setProgress({ done: index + 1, total: files.length })
       }
 
@@ -145,7 +146,7 @@ export function SettingsClient({
     setMessage(null)
     setIsSavingPosition(true)
     try {
-      await updateHeaderImagePosition(teamId, headerImage.id, positionY)
+      await unwrapAction(updateHeaderImagePosition(teamId, headerImage.id, positionY))
       setHeaderImage({ ...headerImage, positionY })
       setMessage("表示位置を保存しました")
       router.refresh()
@@ -164,7 +165,7 @@ export function SettingsClient({
     setMessage(null)
     setIsDeleting(true)
     try {
-      await deleteTeamImage(teamId, deleteTarget.id)
+      await unwrapAction(deleteTeamImage(teamId, deleteTarget.id))
       if (deleteTarget.kind === "header") {
         setHeaderImage(null)
         setPositionY(50)

@@ -3,6 +3,7 @@
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { Loader2 } from "lucide-react"
+import { unwrapAction } from "@/lib/action-result"
 import { updateTeamProfile } from "./actions"
 
 interface Props {
@@ -32,7 +33,7 @@ export function TeamProfileSection({ teamId, initialName, initialDescription }: 
 
     setIsSaving(true)
     try {
-      await updateTeamProfile(teamId, name, description)
+      await unwrapAction(updateTeamProfile(teamId, name, description))
       setMessage("チーム情報を保存しました")
       router.refresh()
     } catch (saveError) {

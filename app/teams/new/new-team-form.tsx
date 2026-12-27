@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { ArrowLeft, Loader2 } from "lucide-react"
 import { getTeamIdError } from "@/lib/team-id"
+import { unwrapAction } from "@/lib/action-result"
 import { createTeam } from "./actions"
 
 export function NewTeamForm() {
@@ -39,7 +40,7 @@ export function NewTeamForm() {
 
     setIsSubmitting(true)
     try {
-      const createdTeamId = await createTeam(teamId, teamName)
+      const createdTeamId = await unwrapAction(createTeam(teamId, teamName))
       startNavigation(() => {
         router.push(`/${createdTeamId}`)
         router.refresh()

@@ -6,7 +6,8 @@ import { addReaction, ReactionTargetNotFoundError } from "@/lib/reactions"
 const reactionSchema = z.object({
   teamId: z.string().min(1),
   targetType: z.literal("game"),
-  targetId: z.string().uuid(),
+  // uuid() はデモチームの試合ID（1111...）を弾くため、形だけを見る guid() を使う
+  targetId: z.guid(),
   kind: z.literal("nice_game"),
 })
 
