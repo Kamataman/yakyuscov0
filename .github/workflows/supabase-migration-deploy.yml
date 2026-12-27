@@ -7,25 +7,24 @@ on:
       - "supabase/migrations/**"
   workflow_dispatch: {}
 
+env:
+  # 2系の最新を使う。3系以降は接続先の指定方法が変わるため、自動では上げない
+  SUPABASE_CLI: supabase@2
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
-      - uses: supabase/setup-cli@v1
-        with:
-          # 3系では db push の接続先の既定がローカルに変わったため固定する（package.json と揃える）
-          version: 2.122.1
-
       - name: Link project
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
-        run: supabase link --project-ref "${{ secrets.SUPABASE_PROJECT_ID }}"
+        run: npx --yes "$SUPABASE_CLI" link --project-ref "${{ secrets.SUPABASE_PROJECT_ID }}"
 
       - name: Push migrations
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
-        run: supabase db push --yes
+        run: npx --yes "$SUPABASE_CLI" db push --linked --yes
