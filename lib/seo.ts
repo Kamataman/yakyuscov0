@@ -11,6 +11,13 @@ export const noindexMetadata: Metadata = {
   robots: { index: false, follow: false },
 }
 
+/** 動作確認用など、検索結果に載せないチームのID */
+const UNLISTED_TEAM_IDS = new Set(["testteam"])
+
+export function isUnlistedTeam(teamId: string): boolean {
+  return UNLISTED_TEAM_IDS.has(teamId)
+}
+
 export interface IndexableTeam {
   id: string
   lastModified: Date
@@ -20,7 +27,7 @@ export interface IndexableTeam {
  * sitemapに載せるチームを絞り込む。
  *
  * 試合も選手も登録されていないチームページは中身が無く、インデックスされないまま
- * サイト全体の品質評価を下げるため除外する。
+ * サイト全体の品質評価を下げるため除外する。動作確認用のチームも除外する。
  * lastModified には配下の試合の最終更新時刻を使う(現在時刻ではGoogleへの情報にならない)。
  */
 export function selectIndexableTeams(
@@ -47,6 +54,7 @@ export function selectIndexableTeams(
   )
 
   return teams.flatMap((team) => {
+    if (isUnlistedTeam(team.id)) return []
     const lastModified = latestGameUpdate.get(team.id)
     if (!lastModified || !teamsWithPlayers.has(team.id)) return []
     return [{ id: team.id, lastModified }]
