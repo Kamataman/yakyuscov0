@@ -109,7 +109,12 @@ export default function LandingPage() {
           草野球・少年野球・社会人野球チームに最適
         </p>
         <h1 className="text-4xl font-black leading-tight text-foreground md:text-5xl">
-          チームの試合結果と<br />個人成績を簡単管理
+          <span className="inline-block">草野球のスコアと</span>
+          <span className="inline-block">個人成績を、</span>
+          <br className="hidden md:inline" />
+          <span className="inline-block">スマホで</span>
+          <span className="inline-block">記録できる</span>
+          <span className="inline-block">無料アプリ</span>
         </h1>
         <p className="mx-auto mt-6 max-w-2xl text-lg text-muted-foreground">
           野球チームの試合スコア・打撃成績・投手成績を一元管理。

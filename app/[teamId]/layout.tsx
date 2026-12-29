@@ -1,11 +1,18 @@
+import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 import { createServiceClient } from "@/lib/supabase/service"
+import { isUnlistedTeam, noindexMetadata } from "@/lib/seo"
 import { AppHeader } from "@/components/app-header"
 import { AppFooter } from "@/components/app-footer"
 
 interface Props {
   children: React.ReactNode
   params: Promise<{ teamId: string }>
+}
+
+export async function generateMetadata({ params }: Pick<Props, "params">): Promise<Metadata> {
+  const { teamId } = await params
+  return isUnlistedTeam(teamId) ? noindexMetadata : {}
 }
 
 export default async function TeamLayout({ children, params }: Props) {
